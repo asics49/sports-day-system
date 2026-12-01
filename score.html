@@ -507,7 +507,7 @@
         <div class="row" style="margin-top:8px;align-items:center">
           <button class="btn ghost" id="finPrint" type="button">🖨 列印決賽紀錄表（紙本）</button>
           <button class="btn ghost" id="finXlsx" type="button">⬇ 下載決賽紀錄表 Excel</button>
-          <span class="muted" style="font-size:13px">給記錄員現場填寫；Excel 填完可用下方「紀錄表 Excel 匯入」匯回（選「決賽」）。</span></div>
+          <span class="muted" style="font-size:13px">給記錄員現場填寫；Excel 填完可用下方「紀錄表 Excel 匯入」匯回（選「決賽」）。<span id="finDrawHint"></span></span></div>
         <p class="muted" style="font-size:13px;margin:6px 0 0">儲存會覆蓋此項目原有成績。</p>`;
       const body = el("area");
       body.querySelectorAll(".fv, .fs").forEach(x => x.addEventListener(x.tagName === "SELECT" ? "change" : "input", finCalc));
@@ -518,6 +518,12 @@
       el("finXlsx").addEventListener("click", finExcel);
       el("delBtn").addEventListener("click", () => del(code));
       finCalc();
+      loadFinDraw().then(all => {
+        const d = all[code], h = el("finDrawHint");
+        if (!d || !h || EV_CUR["代碼"] !== code) return;
+        const n = Object.keys(d.lanes).length;
+        h.innerHTML = `<br><b>🏁 紀錄表的道次會帶入決賽抽籤結果</b>（已抽 ${n}／${d.total} 班${n < d.total ? "，未抽的班道次空白" : ""}）。`;
+      });
     }
     function finCalc() {
       const trs = Array.from(document.querySelectorAll("#area tr[data-fi]")), asc = riKind(EV_CUR) === "time";
@@ -536,26 +542,53 @@
       });
       el("finSum").innerHTML = `有名次 ${n} ${isTeamEvent(EV_CUR) ? "班" : "人"}` + (bad ? `　<b class="rank1">${bad} 格看不懂的成績（紅框）</b>` : "");
     }
+    // 決賽道次抽籤（道次分配頁的「決賽 4 強抽籤」，例如 REL-1／REL-2）：項目代碼 → { 班級: 道次 }
+    let FIN_DRAW_P = null;
+    function loadFinDraw(force) {
+      if (!FIN_DRAW_P || force) FIN_DRAW_P = apiGet("draw").then(d => {
+        const out = {}, finals = d.finals || {}, rows = d.rows || [];
+        Object.keys(finals).forEach(g => {
+          const f = finals[g], m = {};
+          rows.filter(r => String(r["年級"]) === f.pool).forEach(r => { m[normalizeClassName(r["班級"])] = Number(r["道次"]); });
+          out[f.code] = { lanes: m, total: (f.classes || []).length, pool: f.pool };
+        });
+        return out;
+      }).catch(() => { FIN_DRAW_P = null; return {}; });
+      return FIN_DRAW_P;
+    }
+    async function finLaneInfo() {
+      const all = await loadFinDraw(true);
+      return all[EV_CUR && EV_CUR["代碼"]] || null;
+    }
     // 決賽紀錄表：名單同上方表格（晉級選手；接力＝班級），成績欄空白給記錄員手寫
-    function finSheetSpec() {
+    function finSheetSpec(draw) {
       const team = isTeamEvent(EV_CUR), kind = riKind(EV_CUR), ev = EV_CUR;
       const evName = (ev["名稱"] === "跳高" ? "垂直跳（摸高器）" : ev["名稱"]) + " " + ev["組別"] + (ev["性別"] && ev["性別"] !== "混合" ? " " + ev["性別"] + "子組" : "");
-      const list = FIN_LIST.filter(o => !o.extra);
+      let list = FIN_LIST.filter(o => !o.extra);
+      const laneOf = o => draw ? draw.lanes[normalizeClassName(o.班級)] || "" : "";
+      if (draw && kind === "time") list = list.slice().sort((a, b) => (laneOf(a) || 99) - (laneOf(b) || 99));
       let cols;
       if (kind === "time") cols = team ? ["道次", "班級", "成績（秒）", "名次", "備註"] : ["道次", "班級", "座號", "姓名", "成績（秒）", "名次", "備註"];
       else if (kind === "vj") cols = ["編號", "班級", "座號", "姓名", "站立摸高（cm）", "第1次摸高", "第2次摸高", "第3次摸高", "最佳摸高", "垂直跳成績", "名次", "備註"];
       else cols = ["編號", "班級", "座號", "姓名", "第1次", "第2次", "第3次", "最佳成績（公尺）", "名次", "備註"];
-      const rows = list.map((o, i) => cols.map(c => c === "編號" ? i + 1 : c === "班級" ? o.班級 : c === "座號" ? (Number(o.座號) || o.座號 || "") : c === "姓名" ? o.姓名 : ""));
-      return { team, kind, evName, cols, rows, code: ev["代碼"] };
+      const rows = list.map((o, i) => cols.map(c => c === "編號" ? i + 1 : c === "道次" ? laneOf(o) : c === "班級" ? o.班級 : c === "座號" ? (Number(o.座號) || o.座號 || "") : c === "姓名" ? o.姓名 : ""));
+      return { team, kind, evName, cols, rows, code: ev["代碼"], drawNote: finDrawNote(draw, list, laneOf) };
     }
-    function finPrint() {
-      const sp = finSheetSpec();
-      if (!sp.rows.length) return toast("名單是空的", "err");
+    function finDrawNote(draw, list, laneOf) {
+      if (!draw) return "";
+      const miss = list.filter(o => !laneOf(o)).map(o => normalizeClassName(o.班級));
+      return "道次依決賽抽籤結果" + (miss.length ? `（尚未抽籤：${miss.join("、")}，道次請手寫）` : "");
+    }
+    async function finPrint() {
+      if (!FIN_LIST.filter(o => !o.extra).length) return toast("名單是空的", "err");
+      const w = window.open("", "_blank");   // 先開視窗（等 API 後再開會被擋）
+      if (!w) return toast("瀏覽器擋住了彈出視窗，請允許後再按一次", "err");
+      w.document.write('<p style="font-family:sans-serif;padding:16px">讀取道次抽籤結果中…</p>');
+      const sp = finSheetSpec(await finLaneInfo());
       const extra = 2, blank = sp.cols.map(() => "");
       const body = sp.rows.concat(Array.from({ length: extra }, () => blank))
         .map(r => "<tr>" + r.map(c => `<td>${esc(c)}</td>`).join("") + "</tr>").join("");
-      const w = window.open("", "_blank");
-      if (!w) return toast("瀏覽器擋住了彈出視窗，請允許後再按一次", "err");
+      w.document.open();
       w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(sp.evName)} 決賽紀錄表</title>
         <style>
           @page { size: A4 ${sp.cols.length > 8 ? "landscape" : "portrait"}; margin: 14mm; }
@@ -575,7 +608,7 @@
         <h1>${esc(CONFIG.schoolName || "")} ${esc(CONFIG.eventTitle || "")}</h1>
         <h2>${esc(sp.evName)}　決賽成績紀錄表</h2>
         <div class="meta"><span>項目代碼：${esc(sp.code)}</span><span>參賽：${sp.rows.length} ${sp.team ? "班" : "人"}</span>
-          <span>日期：______________</span><span>時間：__________</span><span>地點：______________</span></div>
+          <span>日期：______________</span><span>時間：__________</span><span>地點：______________</span>${sp.drawNote ? `<span>${esc(sp.drawNote)}</span>` : ""}</div>
         <table><thead><tr>${sp.cols.map(c => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>
         <div class="note">${sp.kind === "time" ? "成績記到 0.01 秒；" : sp.kind === "vj" ? "垂直跳成績＝最佳摸高－站立摸高（公分）；" : "成績記到公分（例：3.25 公尺）；"}未出賽或犯規寫 X，棄權／請假請在備註註明。</div>
         <div class="sign"><span>記錄員：________________</span><span>裁判：________________</span><span>裁判長：________________</span></div>
@@ -583,9 +616,9 @@
       w.document.close();
       setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 300);
     }
-    function finExcel() {
-      const sp = finSheetSpec();
-      if (!sp.rows.length) return toast("名單是空的", "err");
+    async function finExcel() {
+      if (!FIN_LIST.filter(o => !o.extra).length) return toast("名單是空的", "err");
+      const sp = finSheetSpec(await finLaneInfo());
       // 格式同管理頁「成績紀錄表 Excel 版」，可直接用「紀錄表 Excel 匯入」匯回
       const cols = sp.kind === "time" ? sp.cols.filter(c => c !== "名次")
         : sp.kind === "vj" ? ["編號", "班級", "座號", "姓名", "站立摸高（cm）", "第1次摸高", "第2次摸高", "第3次摸高", "最佳摸高（選填）", "備註"]
@@ -594,7 +627,7 @@
       const rows = sp.rows.map(r => cols.map(c => { const i = idx[c.replace("（選填）", "")]; return i >= 0 && ["編號", "班級", "座號", "姓名"].indexOf(c) >= 0 ? r[i] : null; }));
       const note = sp.kind === "vj" ? "填寫說明：摸高填公分數字；未出賽或犯規填大寫 X，棄權或請假填文字。垂直跳成績由系統計算。請勿修改第 2 列與標題列。"
         : "填寫說明：成績直接填數字；未出賽或犯規填大寫 X，棄權或請假填文字「棄權」「請假」；不用填名次（匯入時由系統計算）。請勿修改第 2 列與標題列。";
-      const ws = XLSX.utils.aoa_to_sheet([[sp.evName + " 決賽成績紀錄表"], ["項目代碼", sp.code], [note], [], cols].concat(rows));
+      const ws = XLSX.utils.aoa_to_sheet([[sp.evName + " 決賽成績紀錄表" + (sp.drawNote ? "（" + sp.drawNote + "）" : "")],["項目代碼", sp.code], [note], [], cols].concat(rows));
       ws["!cols"] = cols.map(c => ({ wch: c === "姓名" || c === "班級" ? 12 : c === "備註" ? 18 : c.length > 4 ? 14 : 8 }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, ("決賽_" + (EV_CUR["名稱"] === "跳高" ? "垂直跳" : EV_CUR["名稱"]) + "_" + String(EV_CUR["組別"]).replace("年級", "") + (EV_CUR["性別"] === "混合" ? "" : EV_CUR["性別"] || "")).slice(0, 31));
