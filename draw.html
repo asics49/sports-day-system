@@ -38,7 +38,7 @@
   <main>
     <section class="card no-print" id="finCard" style="display:none">
       <h2>🏆 低年級大隊接力決賽 道次抽籤</h2>
-      <p class="muted">預賽前 4 名的班級進入決賽，由老師登入後抽決賽道次（1～4 道），系統隨機決定、不會重複。每班只能抽一次，抽完不能重抽，抽之前請確認班級。</p>
+      <p class="muted">預賽前 4 名的班級進入決賽，由老師登入後抽決賽道次（1～4 道），系統隨機決定、不會重複。每班只能抽一次，抽完不能重抽，抽之前請確認班級。<b>決賽只分道次、不分顏色</b>，各班穿原本的背心即可。</p>
       <div id="finBoard"></div>
       <div id="finBody" style="margin-top:12px"></div>
     </section>
@@ -151,13 +151,12 @@
       const gs = Object.keys(FIN()).filter(g => (FIN()[g].classes || []).length);
       el("finCard").style.display = gs.length ? "" : "none";
       if (!gs.length) return;
-      const colors = LD.colors || [];
       el("finBoard").innerHTML = gs.map(function (g) {
         const f = FIN()[g], n = finLanes(f), byLane = {};
         finRows(f.pool).forEach(r => { byLane[Number(r["道次"])] = normalizeClassName(r["班級"]); });
         const todo = finTodo(g);
         return `<div class="lane-block"><h3>${esc(g)} 大隊接力決賽 <small>晉級：${f.classes.map(esc).join("、")}　${todo.length ? `已抽 ${f.classes.length - todo.length} / ${f.classes.length} 班` : "✅ 全部抽完"}</small></h3>
-          <table class="draw-grid"><thead><tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1} 道<br><span class="dot" style="background:${DOT[i]}"></span>${esc(colors[i] || COLORS[i])}</th>`).join("")}</tr></thead>
+          <table class="draw-grid"><thead><tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1} 道</th>`).join("")}</tr></thead>
           <tbody><tr>${Array.from({ length: n }, (_, i) => byLane[i + 1] ? `<td class="has${byLane[i + 1] === ME ? " me" : ""}">${esc(byLane[i + 1])}</td>` : '<td class="empty">—</td>').join("")}</tr></tbody></table>
           ${todo.length ? `<div class="todo-chips" style="margin-top:6px">${todo.map(c => `<span>${esc(c)} 未抽</span>`).join("")}</div>` : ""}</div>`;
       }).join("");
