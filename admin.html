@@ -355,6 +355,17 @@
           <div><label>年級</label><select id="t_grade"><option value="ALL">4～6 年級（每個年級一張）</option><option>4年級</option><option>5年級</option><option>6年級</option></select></div>
           <div><label>計分項目</label><div id="t_events" style="display:flex;flex-wrap:wrap;gap:4px 14px"></div></div>
         </div>
+        <div class="grid2" style="margin-top:8px">
+          <div><label>列印紙張</label><select id="t_paper">
+            <option value="A4">A4 橫式（一般印表機）</option>
+            <option value="A3">A3 橫式</option>
+            <option value="A1">A1 橫式（大張海報，公布欄用）</option></select>
+            <p class="muted" style="font-size:12px;margin:4px 0 0">一個年級一張，表格自動放大填滿整張紙。A1 請在列印視窗選「另存為 PDF」，再拿 PDF 到影印店輸出。</p></div>
+          <div><label>列印內容</label>
+            <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400"><input type="checkbox" id="t_showTitle" checked style="width:auto">大標題</label>
+            <input id="t_title" placeholder="自訂標題（留空＝學校＋活動名稱＋○年級團體總錦標；可寫 {年級}）" style="margin:4px 0 6px">
+            <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400"><input type="checkbox" id="t_showStamp" checked style="width:auto">統計時間與已公布項目數（比賽中途先貼一版時用）</label></div>
+        </div>
         <div style="margin-top:10px" class="row">
           <button class="btn" id="t_run" type="button">產生積分表</button>
           <button class="btn ghost" id="t_print" type="button" style="display:none">🖨 列印</button>
@@ -1302,19 +1313,36 @@
       const w = window.open("", "_blank");
       if (!w) return toast("瀏覽器擋住了彈出視窗，請允許後再按一次", "err");
       const now = new Date(), stamp = now.getFullYear() - 1911 + "/" + (now.getMonth() + 1) + "/" + now.getDate() + " " + String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-      w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>田徑總錦標積分表</title><style>
-        @page { size: A4 landscape; margin: 10mm; }
+      const paper = el("t_paper").value, showTitle = el("t_showTitle").checked, showStamp = el("t_showStamp").checked, customTitle = el("t_title").value.trim();
+      // 橫式紙張 寬×高×邊界（公釐）；表格依紙張大小算列高與字級，填滿整張
+      const [PW, PH, PM] = T_PAPER[paper] || T_PAPER.A4;
+      const titleH = showTitle ? PH * 0.075 : 0, subH = showStamp ? PH * 0.035 : 0;
+      const pages = T_DATA.map(function (G) {
+        const nRows = G.rows.length * 2 + 2, nCols = G.cols.length + 4;
+        const rh = (PH - 2 * PM - titleH - subH - PH * 0.02) / nRows;           // 每列高度
+        const fs = Math.min(rh * 0.6, (PW - 2 * PM) / nCols / 3.2);                // 字級（同時不能超過欄寬）
+        const title = customTitle ? customTitle.replace(/{年級}/g, gradeCn(G.grade))
+          : `${CONFIG.schoolName || ""} ${CONFIG.eventTitle || ""}　${gradeCn(G.grade)}團體總錦標`;
+        return `<div class="gp" style="--rh:${rh.toFixed(2)}mm;--fs:${fs.toFixed(2)}mm;--tf:${(titleH * 0.55).toFixed(2)}mm;--sf:${(subH * 0.55).toFixed(2)}mm">
+          ${showTitle ? `<h1>${esc(title)}</h1>` : ""}${showStamp ? `<div class="sub">已公布 ${G.done} / ${G.all} 項　統計時間 ${stamp}</div>` : ""}${tTableHtml(G)}</div>`;
+      }).join("");
+      w.document.write(`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>田徑總錦標積分表（${paper}）</title><style>
+        @page { size: ${paper} landscape; margin: ${PM}mm; }
         body { font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; margin: 0; padding: 12px; color: #000; }
-        h1 { font-size: 20px; text-align: center; margin: 0 0 4px; } .sub { text-align: center; font-size: 13px; margin-bottom: 8px; }
-        .gp { break-after: page; page-break-after: always; } .gp:last-child { break-after: auto; page-break-after: auto; }
-        ${T_CSS} .tt { font-size: 14px; } .tt th, .tt td { padding: 2px 4px; }
+        .gp { width: ${PW - 2 * PM}mm; break-after: page; page-break-after: always; } .gp:last-child { break-after: auto; page-break-after: auto; }
+        h1 { font-size: var(--tf); line-height: 1.25; text-align: center; margin: 0 0 calc(var(--tf) * 0.2); }
+        .sub { text-align: center; font-size: var(--sf); margin-bottom: calc(var(--sf) * 0.4); }
+        ${T_CSS}
+        .gp .tt { font-size: var(--fs); break-inside: avoid; } .gp .tt th, .gp .tt td { height: var(--rh); padding: 0 .3em; line-height: 1.1; border-width: calc(var(--fs) * 0.06); }
+        .gp .tt .t-note { font-size: calc(var(--fs) * 0.75); }
         .tt th, .tt td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         @media print { .noprint { display: none; } body { padding: 0; } }
-      </style></head><body><div class="noprint" style="margin-bottom:10px"><button onclick="print()" style="font-size:16px;padding:6px 16px">🖨 列印</button></div>
-      ${T_DATA.map(G => `<div class="gp"><h1>${esc(CONFIG.schoolName || "")} ${esc(CONFIG.eventTitle || "")}　${esc(gradeCn(G.grade))}田徑總錦標</h1>
-        <div class="sub">已公布 ${G.done} / ${G.all} 項　統計時間 ${stamp}</div>${tTableHtml(G)}</div>`).join("")}</body></html>`);
+      </style></head><body><div class="noprint" style="margin-bottom:10px;font-size:15px"><button onclick="print()" style="font-size:16px;padding:6px 16px">🖨 列印</button>
+        紙張：<b>${paper} 橫式</b>，一個年級一張。${paper === "A4" ? "" : "列印視窗的「目的地」請選<b>另存為 PDF</b>（紙張大小會自動是 " + paper + "），再把 PDF 拿去影印店輸出。"}</div>
+      ${pages}</body></html>`);
       w.document.close();
     }
+    const T_PAPER = { A4: [297, 210, 10], A3: [420, 297, 12], A1: [841, 594, 20] };
     function tExcel() {
       if (!T_DATA.length) return;
       const wb = XLSX.utils.book_new();
