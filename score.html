@@ -247,7 +247,7 @@
       const code = el("code").value, rule = prelimQuota(EV_CUR) > 0, flag = rule || String(EV_CUR["預賽"] || "").trim() === "是";
       const quals = PRE_ROWS.filter(r => String(r["晉級"]).trim() === "是");
       let note = "";
-      if (STAGE === "final" && quals.length) note = `<div class="notice" style="margin-top:8px">預賽已選出 <b>${quals.length}</b> 人晉級決賽，下方名單只列晉級的選手。</div>`;
+      if (STAGE === "final" && quals.length) note = `<div class="notice" style="margin-top:8px">預賽已選出 <b>${quals.length}</b> ${isTeamEvent(EV_CUR) ? "班" : "人"}晉級決賽，下方名單只列晉級的${isTeamEvent(EV_CUR) ? "班級" : "選手"}。</div>`;
       else if (STAGE === "final" && flag && !PRE_ROWS.length) note = `<div class="notice" style="margin-top:8px;border-color:#f0b8b0;background:#fdecea">⚠ 此項目有預賽，但還沒有預賽結果。直接在這裡儲存的是<b>決賽成績，會立刻公布</b>；請先切到「預賽」選出晉級名單。</div>`;
       el("stageBar").innerHTML = `<div class="row" style="align-items:center;gap:18px">
           <label style="margin:0;display:flex;gap:6px;align-items:center"><input type="radio" name="stage" value="prelim" ${STAGE === "prelim" ? "checked" : ""} style="width:auto"> <b>預賽</b>（選出前 ${PRE_N} 名晉級決賽，<u>不公布</u>）</label>
@@ -450,7 +450,7 @@
         if (!tr.dataset.manual) tr.querySelector(".pq").checked = rank <= PRE_N;
       });
       const q = trs.filter(tr => tr.querySelector(".pq").checked).length, n = vals.filter(v => v !== null).length;
-      el("preSum").textContent = `已輸入 ${n} 人成績，晉級決賽 ${q} 人`;
+      el("preSum").textContent = `已輸入 ${n} ${isTeamEvent(EV_CUR) ? "班" : "人"}成績，晉級決賽 ${q} ${isTeamEvent(EV_CUR) ? "班" : "人"}`;
     }
     async function savePrelim(code, clear) {
       const rows = [];

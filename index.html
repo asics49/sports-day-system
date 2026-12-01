@@ -111,7 +111,7 @@
           if (it.pre) {
             const q = it.rows.slice().sort((a, b) => normalizeClassName(a["班級"]).localeCompare(normalizeClassName(b["班級"]), "zh", { numeric: true }));
             return `<div class="live-ev pre t-${tc}"><div class="t"><span>${SCHED_TYPES[tc].ico} ${esc(e["名稱"] || it.rows[0]["項目名稱"])}<span class="live-pre-tag">預賽完成</span></span><small>${esc(liveTime(it.t))}</small></div>
-              <div class="g">${esc(e["組別"] || it.rows[0]["組別"] || "")} ${esc(e["性別"] || "")}　晉級決賽 ${q.length} 人</div>
+              <div class="g">${esc(e["組別"] || it.rows[0]["組別"] || "")} ${esc(e["性別"] || "")}　晉級決賽 ${q.length} ${/接力/.test(e["名稱"] || it.rows[0]["項目名稱"]) ? "班" : "人"}</div>
               <div class="live-chips">${q.map(r => `<span>${esc(r["班級"])} ${esc(r["姓名"] || "")}</span>`).join("")}</div></div>`;
           }
           const top = it.rows.filter(r => Number(r["名次"]) >= 1 && Number(r["名次"]) <= 3).sort((a, b) => a["名次"] - b["名次"]);

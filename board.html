@@ -143,7 +143,7 @@
           if (q.length) {   // 預賽已完成、決賽還沒公布：只公布晉級名單，不公布預賽成績
             q.sort(function (a, b) { return normalizeClassName(a["班級"]).localeCompare(normalizeClassName(b["班級"]), "zh", { numeric: true }); });
             el("bs").textContent = (ev["組別"] || "") + "　" + (ev["性別"] || "") + "　預賽完成";
-            el("out").innerHTML = `<div class="notice" style="text-align:center;font-size:clamp(15px,2vw,22px)">🏁 預賽已完成，<b>${q.length}</b> 人晉級決賽（決賽成績尚未公布）</div>
+            el("out").innerHTML = `<div class="notice" style="text-align:center;font-size:clamp(15px,2vw,22px)">🏁 預賽已完成，<b>${q.length}</b> ${isTeamEvent(ev) ? "班" : "人"}晉級決賽（決賽成績尚未公布）</div>
               <div class="table-wrap"><table class="board"><thead><tr><th class="rk">晉級</th><th>班級</th><th>姓名</th></tr></thead>
               <tbody>${q.map(function (r) { return `<tr><td class="rk">✅</td><td>${esc(r["班級"])}</td><td>${esc(r["姓名"] || "（全班）")}</td></tr>`; }).join("")}</tbody></table></div>`;
             return;
