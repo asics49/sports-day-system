@@ -168,7 +168,7 @@
       if (!AUTH || !AUTH.token) {
         if (el("fl_email")) return;   // 定時重畫時不要蓋掉打到一半的登入表單
         if (!todoAll.length) { body.innerHTML = ""; return; }
-        body.innerHTML = `<p class="muted" style="margin:0 0 8px">晉級班級的老師請登入後抽籤（1 年級用班級帳號，例如 1年7班＝yocps107；2 年級請由體育組代抽）。</p>
+        body.innerHTML = `<p class="muted" style="margin:0 0 8px">晉級班級的老師請登入後抽籤（班級帳號＝yocps＋年級＋班號兩碼，例如 1年7班＝yocps107、2年5班＝yocps205，密碼同帳號）。</p>
           <div class="row" style="align-items:end">
             <div style="min-width:160px"><label>帳號</label><input id="fl_email" autocomplete="username"></div>
             <div style="min-width:160px"><label>密碼</label><input id="fl_pw" type="password" autocomplete="current-password"></div>
@@ -231,7 +231,7 @@
       try {
         const [res] = await Promise.all([apiPost("drawLane", { token: AUTH.token, grade: g + "決賽", final: 1, cls }), new Promise(r => setTimeout(r, 1500))]);
         clearInterval(anim);
-        box.innerHTML = `<div class="draw-big"><div class="t">${esc(res.班級)}${res.already ? "（之前已經抽過）" : " 決賽抽到了"}</div><div class="n">第 ${res.道次} 道（${COLORS[res.道次 - 1] || ""}）</div></div>`;
+        box.innerHTML = `<div class="draw-big"><div class="t">${esc(res.班級)}${res.already ? "（之前已經抽過）" : " 決賽抽到了"}</div><div class="n">第 ${res.道次} 道</div></div>`;
         toast(res.msg, "ok");
         await load();
       } catch (e) {
