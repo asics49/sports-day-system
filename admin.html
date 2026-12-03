@@ -6,7 +6,7 @@
   <title>管理 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261203b">
+  <link rel="stylesheet" href="css/style.css?v=20261203c">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
   <style>
@@ -99,6 +99,7 @@
         <option value="award">獎狀名單與套印（獎品組）</option>
         <option value="total">團體總錦標積分表（紀錄組）</option>
         <option value="intro">進場／表演介紹詞（典禮組）</option>
+        <option value="staff">教職員趣味競賽報名</option>
         <option value="user">帳號管理</option>
       </select>
       <div id="noPermMsg" class="notice" style="display:none;margin-top:8px">此帳號沒有任何管理功能的權限。報名請到「<a href="register.html">線上報名</a>」、成績輸入請到「<a href="score.html">成績輸入</a>」；需要其他權限請洽管理者。</div>
@@ -395,6 +396,25 @@
       </section>
     </div>
 
+    <!-- 教職員趣味競賽報名 -->
+    <div class="func-panel" id="staffWrap" style="display:none">
+      <section class="card">
+        <h2>教職員趣味競賽報名</h2>
+        <p class="muted" style="margin-top:0">各單位在「<a href="staff.html" target="_blank">教職員報名</a>」頁自己填（不用登入），同一隊填多次以最後一次為準。項目名稱、每隊人數、建議單位在 <code>js/config.js</code> 的 <code>staffGame</code>。</p>
+        <div class="row">
+          <button class="btn" id="st_load" type="button">重新載入</button>
+          <button class="btn ghost" id="st_print" type="button">🖨 列印報名總表／計時紀錄表</button>
+          <button class="btn ghost" id="st_xlsx" type="button">⬇ 匯出 Excel</button>
+        </div>
+        <div id="st_sum" style="margin-top:10px"></div>
+        <div id="st_list" style="margin-top:10px"><p class="muted">選這個功能後會自動載入。</p></div>
+        <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">報名通知文字</summary>
+          <textarea id="st_msg" style="width:100%;min-height:150px;margin-top:8px;font:inherit"></textarea>
+          <button class="btn ghost" id="st_copy" type="button">複製文字</button>
+        </details>
+      </section>
+    </div>
+
     <!-- 帳號管理 -->
     <div class="func-panel" id="userWrap" style="display:none">
       <section class="card">
@@ -426,10 +446,10 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=20261203b"></script>
-  <script src="js/api.js?v=20261203b"></script>
-  <script src="js/layout.js?v=20261203b"></script>
-  <script src="js/sched.js?v=20261203b"></script>
+  <script src="js/config.js?v=20261203c"></script>
+  <script src="js/api.js?v=20261203c"></script>
+  <script src="js/layout.js?v=20261203c"></script>
+  <script src="js/sched.js?v=20261203c"></script>
   <script>
     const AUTH_KEY = "yc_auth";
     let AUTH = null, EVENTS = [];
@@ -488,7 +508,7 @@
       if (hasPerm(AUTH, "行事曆")) loadSchedule();
       if (AUTH.role === "admin") loadUsers();
     }
-    const FUNC_PERM = { ann: "公告", schedule: "行事曆", program: "秩序冊", reg: "報名管理", unreg: "催繳通知", rec: "紀錄表", qual: "晉級名單", award: "獎狀", total: "總錦標", intro: "介紹詞" };
+    const FUNC_PERM = { ann: "公告", schedule: "行事曆", program: "秩序冊", reg: "報名管理", unreg: "催繳通知", rec: "紀錄表", qual: "晉級名單", award: "獎狀", total: "總錦標", intro: "介紹詞", staff: "教職員報名" };
 
     // 新增/刪除類動作若結果在 Google 轉址那段遺失（ApiLostResponse），後端可能其實做完了：
     // 不自動重送（會重複新增），改成重新載入清單讓使用者看實際狀態。
@@ -508,6 +528,7 @@
       el(name+"Wrap").style.display = "block";
       const pg = document.getElementById("rec_page"); if (pg && name !== "rec") pg.remove();   // 紀錄表的紙張方向只影響紀錄表
       if (name === "intro" && !IN_LOADED) inLoad();
+      if (name === "staff" && !ST_LOADED) stLoad();
     }
     el("funcSelect").addEventListener("change", function(){ showFunc(this.value); });
 
@@ -751,15 +772,86 @@
       catch (e) { el("in_msg").select(); document.execCommand("copy"); toast("已複製（若沒有成功，請手動全選複製）", "ok"); }
     });
 
+    /* ---- 教職員趣味競賽報名 ---- */
+    let ST_LIST = [], ST_LOADED = false;
+    const STG = CONFIG.staffGame || {}, ST_SIZE = STG.teamSize || 8, ST_NAME = STG.name || "趣味競賽";
+    function stSplit(s) { return String(s || "").split("、").map(x => x.trim()).filter(Boolean); }
+    async function stLoad() {
+      ST_LOADED = true;
+      const box = el("st_list"); box.innerHTML = '<p class="muted">載入中…</p>';
+      try {
+        const res = await apiGet("staffregs");
+        ST_LIST = (res.rows || []).map(r => Object.assign({}, r, { mems: stSplit(r["隊員"]), subs: stSplit(r["候補"]) }));
+        stRender();
+      } catch (e) { box.innerHTML = '<div class="error">' + esc(e.message) + '</div>'; ST_LOADED = false; }
+    }
+    function stRender() {
+      const units = STG.units || [], got = {};
+      ST_LIST.forEach(x => { got[x["單位"]] = 1; got[x["隊伍"]] = 1; });
+      const todo = units.filter(u => !got[u]);
+      const people = ST_LIST.reduce((n, x) => n + x.mems.length, 0);
+      const short = ST_LIST.filter(x => x.mems.length < ST_SIZE);
+      el("st_sum").innerHTML = `<div class="notice">已報名 <b>${ST_LIST.length}</b> 隊、隊員 <b>${people}</b> 人（每隊 ${ST_SIZE} 人）${short.length ? "；<b style='color:#c92a2a'>人數不足：" + short.map(x => esc(x["隊伍"]) + " " + x.mems.length + " 人").join("、") + "</b>" : ""}${todo.length ? "<br>建議單位中尚未報名：" + todo.map(esc).join("、") : ""}</div>`;
+      el("st_list").innerHTML = ST_LIST.length ? `<div style="overflow-x:auto"><table class="table"><thead><tr><th style="width:36px">#</th><th style="width:120px">隊伍／單位</th><th>隊員（依棒次）</th><th style="width:130px">聯絡人／時間</th><th style="width:60px"></th></tr></thead><tbody>${
+        ST_LIST.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x["隊伍"])}</b>${x["單位"] && x["單位"] !== x["隊伍"] ? `<div class="muted" style="font-size:12px">${esc(x["單位"])}</div>` : ""}</td>
+          <td>${x.mems.map((m, k) => `<span style="white-space:nowrap">${k + 1}.${esc(m)}</span>`).join("　")}${x.mems.length < ST_SIZE ? ` <span style="color:#c92a2a">（${x.mems.length}/${ST_SIZE}）</span>` : ""}
+            ${x.subs.length ? `<div class="muted" style="font-size:12px">候補：${x.subs.map(esc).join("、")}</div>` : ""}${x["備註"] ? `<div class="muted" style="font-size:12px">備註：${esc(x["備註"])}</div>` : ""}</td>
+          <td style="font-size:13px">${esc(x["聯絡人"] || "")}<br><span class="muted">${esc(inFmt(x["時間"]))}${Number(x["版本數"]) > 1 ? "（第 " + Number(x["版本數"]) + " 次）" : ""}</span></td>
+          <td>${hasPerm(AUTH, "教職員報名") ? `<button class="btn red" style="padding:4px 10px" onclick="stDelete(${i})">刪除</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">還沒有隊伍報名。</p>';
+      const url = location.href.replace(/admin\.html.*$/, "staff.html");
+      el("st_msg").value = `【${CONFIG.eventTitle || "運動會"}】教職員工趣味競賽「${ST_NAME}」報名\n以單位為一隊，每隊 ${ST_SIZE} 人接力，計時制、總耗時最短者獲勝。${STG.deadline ? "\n報名截止：" + STG.deadline : ""}\n報名網址（不用登入，比賽規則也在這頁）：${url}\n` +
+        (ST_LIST.length ? `\n目前已報名：${ST_LIST.map(x => x["隊伍"]).join("、")}` : "") + (todo.length ? `\n尚未報名：${todo.join("、")}` : "");
+    }
+    async function stDelete(i) {
+      const x = ST_LIST[i]; if (!x) return;
+      if (!confirm("確定刪除「" + x["隊伍"] + "」的報名？（會刪除這一隊所有填寫紀錄，無法復原）")) return;
+      try { const res = await apiPost("deleteStaffReg", { token: AUTH.token, 隊伍: x["隊伍"] }); toast(res.msg, "ok"); stLoad(); }
+      catch (e) { handleWriteErr(e, stLoad); }
+    }
+    function stPrint() {
+      if (!ST_LIST.length) return toast("還沒有隊伍報名", "err");
+      const title = (CONFIG.eventTitle || "運動會") + " 教職員工趣味競賽「" + ST_NAME + "」";
+      const cols = Math.max(ST_SIZE, ...ST_LIST.map(x => x.mems.length));
+      const th = Array.from({ length: cols }, (_, k) => `<th>第${k + 1}棒</th>`).join("");
+      const rows = ST_LIST.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x["隊伍"])}</b></td>${Array.from({ length: cols }, (_, k) => `<td>${esc(x.mems[k] || "")}</td>`).join("")}<td>${esc(x.subs.join("、"))}</td><td></td><td></td></tr>`).join("");
+      const w = window.open("", "_blank");
+      w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+        @page{size:A4 landscape;margin:12mm} body{font-family:"標楷體","DFKai-SB","Microsoft JhengHei";font-size:13pt}
+        h2{text-align:center;margin:0 0 4px} p{text-align:center;margin:0 0 10px;font-size:11pt}
+        table{border-collapse:collapse;width:100%} th,td{border:1px solid #000;padding:6px 4px;text-align:center} th{background:#eee}
+        td:nth-last-child(1),td:nth-last-child(2){width:9%}</style></head><body>
+        <h2>${esc(title)} 報名總表／計時紀錄表</h2><p>計時制：最後一棒折返通過起跑線停錶，總耗時最短者獲勝　　記錄員：＿＿＿＿＿＿　裁判長：＿＿＿＿＿＿</p>
+        <table><thead><tr><th>#</th><th>隊伍</th>${th}<th>候補</th><th>成績（秒）</th><th>名次</th></tr></thead><tbody>${rows}</tbody></table>
+        <script>window.onload=function(){window.print();}<\/script></body></html>`);
+      w.document.close();
+    }
+    function stExcel() {
+      if (!ST_LIST.length) return toast("還沒有隊伍報名", "err");
+      const cols = Math.max(ST_SIZE, ...ST_LIST.map(x => x.mems.length));
+      const head = ["#", "隊伍", "單位", "聯絡人"].concat(Array.from({ length: cols }, (_, k) => "第" + (k + 1) + "棒"), ["候補", "人數", "備註", "填寫時間", "填寫次數", "成績（秒）", "名次"]);
+      const aoa = [head].concat(ST_LIST.map((x, i) => [i + 1, x["隊伍"], x["單位"] || "", x["聯絡人"] || ""].concat(Array.from({ length: cols }, (_, k) => x.mems[k] || ""), [x.subs.join("、"), x.mems.length, x["備註"] || "", inFmt(x["時間"]), x["版本數"] || "", "", ""])));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!cols"] = [{ wch: 4 }, { wch: 14 }, { wch: 12 }, { wch: 10 }].concat(Array.from({ length: cols }, () => ({ wch: 9 })), [{ wch: 16 }, { wch: 6 }, { wch: 24 }, { wch: 12 }, { wch: 8 }, { wch: 10 }, { wch: 6 }]);
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "教職員報名");
+      XLSX.writeFile(wb, "教職員趣味競賽報名_" + ST_NAME + ".xlsx");
+    }
+    el("st_load").addEventListener("click", stLoad);
+    el("st_print").addEventListener("click", stPrint);
+    el("st_xlsx").addEventListener("click", stExcel);
+    el("st_copy").addEventListener("click", async function () {
+      try { await navigator.clipboard.writeText(el("st_msg").value); toast("已複製", "ok"); }
+      catch (e) { el("st_msg").select(); document.execCommand("copy"); toast("已複製（若沒有成功，請手動全選複製）", "ok"); }
+    });
+
     /* ---- 帳號管理 ---- */
     let USER_LIST = [], EDIT_USER_EMAIL = "";
     // 和後端 PERMS 一致；預設＝老師原本的範圍
-    const ALL_PERMS = ["報名", "成績", "公告", "行事曆", "秩序冊", "報名管理", "催繳通知", "紀錄表", "晉級名單", "獎狀", "總錦標", "介紹詞"];
+    const ALL_PERMS = ["報名", "成績", "公告", "行事曆", "秩序冊", "報名管理", "催繳通知", "紀錄表", "晉級名單", "獎狀", "總錦標", "介紹詞", "教職員報名"];
     const DEFAULT_PERMS = ["報名", "成績"];
     // 勾選框旁的說明（對應管理頁「選擇功能」或其他頁面）
     const PERM_TIP = { 報名: "線上報名、道次抽籤", 成績: "成績輸入頁", 公告: "發布公告", 行事曆: "賽事行事曆管理", 秩序冊: "秩序冊產生、抽籤重抽",
       報名管理: "報名管理", 催繳通知: "未報名班級", 紀錄表: "成績紀錄表", 晉級名單: "決賽晉級名單",
-      獎狀: "獎狀名單與套印", 總錦標: "團體總錦標積分表", 介紹詞: "進場介紹詞彙整匯出" };
+      獎狀: "獎狀名單與套印", 總錦標: "團體總錦標積分表", 介紹詞: "進場介紹詞彙整匯出", 教職員報名: "教職員趣味競賽報名彙整" };
     el("u_perms").innerHTML = ALL_PERMS.map(p => `<label style="display:flex;align-items:center;gap:6px;margin:0" title="${esc(PERM_TIP[p] || "")}"><input type="checkbox" class="u_perm" value="${p}" style="width:auto">${p}<span class="muted" style="font-weight:400;font-size:12px">${PERM_TIP[p] && PERM_TIP[p] !== p ? "（" + esc(PERM_TIP[p]) + "）" : ""}</span></label>`).join("");
     function setPermBoxes(list) { document.querySelectorAll(".u_perm").forEach(c => c.checked = list.indexOf(c.value) >= 0); }
     function syncPermBoxesToRole() {
