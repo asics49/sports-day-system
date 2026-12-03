@@ -6,7 +6,7 @@
   <title>管理 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261203a">
+  <link rel="stylesheet" href="css/style.css?v=20261203b">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
   <style>
@@ -98,7 +98,7 @@
         <option value="qual">決賽晉級名單（公告／匯出）</option>
         <option value="award">獎狀名單與套印（獎品組）</option>
         <option value="total">團體總錦標積分表（紀錄組）</option>
-        <option value="intro">進場介紹詞（典禮組）</option>
+        <option value="intro">進場／表演介紹詞（典禮組）</option>
         <option value="user">帳號管理</option>
       </select>
       <div id="noPermMsg" class="notice" style="display:none;margin-top:8px">此帳號沒有任何管理功能的權限。報名請到「<a href="register.html">線上報名</a>」、成績輸入請到「<a href="score.html">成績輸入</a>」；需要其他權限請洽管理者。</div>
@@ -379,8 +379,8 @@
     <!-- 進場介紹詞（典禮組） -->
     <div class="func-panel" id="introWrap" style="display:none">
       <section class="card">
-        <h2>進場介紹詞（典禮組）</h2>
-        <p class="muted" style="margin-top:0">各進場單位在「<a href="intro.html" target="_blank">進場介紹詞填寫</a>」頁自己填（不用登入），這裡彙整、匯出給司儀。順序依 <code>js/config.js</code> 的 <code>introUnits</code>（進場順序），清單外的單位排在最後。同一單位填多次以最後一次為準。</p>
+        <h2>進場／表演介紹詞（典禮組）</h2>
+        <p class="muted" style="margin-top:0">各進場單位與表演單位在「<a href="intro.html" target="_blank">進場／表演介紹詞填寫</a>」頁自己填（不用登入），這裡彙整、匯出給司儀。順序依 <code>js/config.js</code> 的 <code>introUnits</code>（當天出場順序），清單外的單位排在最後。同一單位填多次以最後一次為準。</p>
         <div class="row">
           <button class="btn" id="in_load" type="button">重新載入</button>
           <button class="btn ghost" id="in_word" type="button">⬇ 匯出 Word（司儀稿）</button>
@@ -426,10 +426,10 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=20261203a"></script>
-  <script src="js/api.js?v=20261203a"></script>
-  <script src="js/layout.js?v=20261203a"></script>
-  <script src="js/sched.js?v=20261203a"></script>
+  <script src="js/config.js?v=20261203b"></script>
+  <script src="js/api.js?v=20261203b"></script>
+  <script src="js/layout.js?v=20261203b"></script>
+  <script src="js/sched.js?v=20261203b"></script>
   <script>
     const AUTH_KEY = "yc_auth";
     let AUTH = null, EVENTS = [];
@@ -676,6 +676,7 @@
     /* ---- 進場介紹詞（典禮組）---- */
     let IN_LIST = [], IN_LOADED = false;
     function inFmt(t) { const d = new Date(t); return isNaN(d) ? "" : (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+    function inNote(u) { const n = (CONFIG.introNotes || {})[u]; return n ? `<div class="muted" style="font-size:12px">${esc(n)}</div>` : ""; }
     function inLen(s) { return String(s || "").replace(/\s/g, "").length; }
     async function inLoad() {
       IN_LOADED = true;
@@ -695,15 +696,15 @@
       el("in_list").innerHTML = `<div style="overflow-x:auto"><table class="table"><thead><tr><th style="width:44px">順序</th><th style="width:110px">單位</th><th>介紹內容</th><th style="width:130px">填表人／時間</th><th style="width:60px"></th></tr></thead><tbody>${
         IN_LIST.map((x, i) => {
           const r = x.r;
-          if (!r) return `<tr><td>${x.順序}</td><td><b>${esc(x.單位)}</b></td><td class="muted">尚未填寫</td><td></td><td></td></tr>`;
-          return `<tr><td>${x.順序}</td><td><b>${esc(x.單位)}</b>${r["指導老師"] ? `<div class="muted" style="font-size:12px">${esc(r["指導老師"])}</div>` : ""}</td>
+          if (!r) return `<tr><td>${x.順序}</td><td><b>${esc(x.單位)}</b>${inNote(x.單位)}</td><td class="muted">尚未填寫</td><td></td><td></td></tr>`;
+          return `<tr><td>${x.順序}</td><td><b>${esc(x.單位)}</b>${inNote(x.單位)}${r["指導老師"] ? `<div class="muted" style="font-size:12px">${esc(r["指導老師"])}</div>` : ""}</td>
             <td style="white-space:pre-line">${esc(r["介紹內容"])}<div class="muted" style="font-size:12px;margin-top:4px">${inLen(r["介紹內容"])} 字${r["備註"] ? "　備註：" + esc(r["備註"]) : ""}</div></td>
             <td style="font-size:13px">${esc(r["填表人"] || "")}<br><span class="muted">${esc(inFmt(r["時間"]))}${Number(r["版本數"]) > 1 ? "（第 " + Number(r["版本數"]) + " 次）" : ""}</span></td>
             <td>${hasPerm(AUTH, "介紹詞") ? `<button class="btn red" style="padding:4px 10px" onclick="inDelete(${i})">刪除</button>` : ""}</td></tr>`;
         }).join("")}</tbody></table></div>`;
       const url = location.href.replace(/admin\.html.*$/, "intro.html");
       el("in_msg").value = todo.length
-        ? `【${CONFIG.eventTitle || "運動會"}】進場介紹詞填寫提醒\n以下進場單位尚未填寫介紹詞，請協助於運動會前完成，謝謝！\n${todo.map(x => "・" + x.單位).join("\n")}\n\n填寫網址（不用登入）：${url}\n建議 ${CONFIG.introMin || 50}～${CONFIG.introMax || 200} 字，司儀會照稿介紹。`
+        ? `【${CONFIG.eventTitle || "運動會"}】進場／表演介紹詞填寫提醒\n以下單位尚未填寫介紹詞，請協助於運動會前完成，謝謝！\n${todo.map(x => "・" + x.單位).join("\n")}\n\n填寫網址（不用登入）：${url}\n建議 ${CONFIG.introMin || 50}～${CONFIG.introMax || 200} 字，司儀會照稿介紹。`
         : "各進場單位都已填寫完成。";
     }
     async function inDelete(i) {
@@ -714,11 +715,12 @@
     }
     function inWord() {
       if (!IN_LIST.length) return toast("請先載入資料", "err");
-      const title = (CONFIG.eventTitle || "運動會") + " 進場介紹詞";
+      const title = (CONFIG.eventTitle || "運動會") + " 進場／表演介紹詞";
       const cell = "border:1px solid #000;padding:6px 8px;vertical-align:top;";
       const rows = IN_LIST.map(x => {
         const r = x.r, body = r ? esc(r["介紹內容"]).replace(/\n/g, "<br>") : "";
-        const unit = esc(x.單位) + (r && r["指導老師"] ? `<br><span style="font-size:10pt">（${esc(r["指導老師"])}）</span>` : "");
+        const nt = (CONFIG.introNotes || {})[x.單位];
+        const unit = esc(x.單位) + (nt ? `<br><span style="font-size:10pt">${esc(nt)}</span>` : "") + (r && r["指導老師"] ? `<br><span style="font-size:10pt">（${esc(r["指導老師"])}）</span>` : "");
         return `<tr><td style="${cell}text-align:center">${x.順序}</td><td style="${cell}">${unit}</td><td style="${cell}">${body}</td></tr>`;
       }).join("");
       const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(title)}</title>
@@ -732,12 +734,12 @@
     }
     function inExcel() {
       if (!IN_LIST.length) return toast("請先載入資料", "err");
-      const aoa = [["順序", "單位", "介紹內容", "指導老師／帶隊者", "字數", "填表人", "填寫時間", "填寫次數", "備註"]].concat(IN_LIST.map(x => {
+      const aoa = [["順序", "單位", "說明", "介紹內容", "指導老師／帶隊者", "字數", "填表人", "填寫時間", "填寫次數", "備註"]].concat(IN_LIST.map(x => {
         const r = x.r || {};
-        return [x.順序, x.單位, r["介紹內容"] || "（尚未填寫）", r["指導老師"] || "", x.r ? inLen(r["介紹內容"]) : "", r["填表人"] || "", x.r ? inFmt(r["時間"]) : "", r["版本數"] || "", r["備註"] || ""];
+        return [x.順序, x.單位, (CONFIG.introNotes || {})[x.單位] || "", r["介紹內容"] || "（尚未填寫）", r["指導老師"] || "", x.r ? inLen(r["介紹內容"]) : "", r["填表人"] || "", x.r ? inFmt(r["時間"]) : "", r["版本數"] || "", r["備註"] || ""];
       }));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws["!cols"] = [{ wch: 6 }, { wch: 14 }, { wch: 70 }, { wch: 20 }, { wch: 6 }, { wch: 10 }, { wch: 12 }, { wch: 8 }, { wch: 30 }];
+      ws["!cols"] = [{ wch: 6 }, { wch: 14 }, { wch: 24 }, { wch: 70 }, { wch: 20 }, { wch: 6 }, { wch: 10 }, { wch: 12 }, { wch: 8 }, { wch: 30 }];
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "進場介紹詞");
       XLSX.writeFile(wb, "運動會進場介紹詞.xlsx");
     }
