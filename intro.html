@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>進場介紹詞填寫 · 右昌國小運動會</title>
+  <link rel="icon" href="assets/banner-small.jpg">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=20261203a">
+  <style>
+    .unit-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+    .unit-btn { border: 2px solid var(--line, #ddd); background: #fff; border-radius: 10px; padding: 8px 12px; cursor: pointer; font: inherit; text-align: left; line-height: 1.3; }
+    .unit-btn small { display: block; font-size: 12px; color: #888; }
+    .unit-btn.done small { color: #1a7f37; }
+    .unit-btn.sel { border-color: #d9480f; background: #fff4e6; }
+    #i_text { width: 100%; min-height: 220px; font: inherit; line-height: 1.7; padding: 10px; box-sizing: border-box; }
+    .cnt { font-size: 13px; color: #666; margin-top: 4px; }
+    .cnt.warn { color: #c92a2a; }
+    .done-box { border: 2px solid #2b8a3e; background: #ebfbee; border-radius: 12px; padding: 14px 16px; margin-top: 12px; font-size: 17px; }
+    .tips li { margin: 3px 0; }
+    .example { background: #f8f9fa; border-left: 4px solid #f08c00; padding: 8px 12px; font-size: 14px; color: #444; white-space: pre-line; }
+  </style>
+</head>
+<body data-page="intro">
+  <main>
+    <section class="card">
+      <h2>🎤 運動會進場介紹詞填寫</h2>
+      <p class="muted" style="margin-top:0">給<b>進場單位</b>（特色團隊、家長會、志工團、社區里民等）填寫：運動員進場時，司儀會依照這份內容介紹各單位。不用登入，填完按「送出」即可；之後要修改，回到這頁選同一個單位再送出一次，以最後一次為準。</p>
+
+      <label style="margin-top:10px">1. 選擇進場單位</label>
+      <div class="unit-grid" id="units"><span class="muted">載入中…</span></div>
+      <div id="otherBox" style="display:none;margin-top:8px;max-width:320px">
+        <label>單位名稱</label><input id="i_other" maxlength="30" placeholder="例：6年9班花式足球表演">
+      </div>
+
+      <div id="formBox" style="display:none;margin-top:16px">
+        <div id="prevInfo"></div>
+        <div class="row" style="align-items:end">
+          <div style="min-width:180px"><label>2. 填表人姓名 <span style="color:#c92a2a">*</span></label><input id="i_who" maxlength="20" autocomplete="name"></div>
+          <div style="min-width:260px;flex:1"><label>指導老師／帶隊者（選填）</label><input id="i_teacher" maxlength="80" placeholder="例：蔡瓊儀老師、陳逸芳老師"></div>
+        </div>
+        <label style="margin-top:12px">3. 介紹內容 <span style="color:#c92a2a">*</span></label>
+        <textarea id="i_text" maxlength="1500" placeholder="現在進場的是……"></textarea>
+        <div class="cnt" id="i_cnt"></div>
+        <label style="margin-top:12px">備註（選填，給典禮組看的，司儀不唸）</label>
+        <input id="i_note" maxlength="300" placeholder="例：進場人數約 30 人、需要播放的音樂、表演時間…">
+        <div style="margin-top:14px"><button class="btn" id="i_go" type="button">送出介紹詞</button></div>
+        <div id="i_result"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin-top:0">撰寫小提醒</h3>
+      <ul class="tips">
+        <li>建議 <b id="tipMin">50</b>～<b id="tipMax">200</b> 字（司儀約 1 秒唸 4～5 個字，200 字大約 45 秒）。</li>
+        <li>可以寫：單位特色、指導老師、近年得獎成績、今天的表演內容，最後一句請大家掌聲歡迎。</li>
+        <li>人名、比賽名稱請寫正確，司儀會照稿唸；不確定的讀音可在括號註明注音。</li>
+      </ul>
+      <p class="muted" style="margin-bottom:4px">範例（去年直笛團）：</p>
+      <div class="example">直笛團成立於87學年度，88學年度至91學年度皆以亮眼的成績代表高雄市參加音樂比賽全國決賽。歷年來參加各項比賽表現優異、成績斐然。師生默契絕佳、團練氣氛融洽，是一個溫馨、合作、創新的優質團隊。讓我們以熱烈的掌聲歡迎直笛團進場！</div>
+    </section>
+  </main>
+
+  <script src="js/config.js?v=20261203a"></script>
+  <script src="js/api.js?v=20261203a"></script>
+  <script src="js/layout.js?v=20261203a"></script>
+  <script>
+    function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    const UNITS = (CONFIG.introUnits || []).slice();
+    const MIN = CONFIG.introMin || 50, MAX = CONFIG.introMax || 200;
+    let DATA = {}, SEL = "", BUSY = false;
+    el("tipMin").textContent = MIN; el("tipMax").textContent = MAX;
+
+    function fmtTime(t) {
+      const d = new Date(t); if (isNaN(d)) return "";
+      return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    }
+    function allUnits() {   // 清單上的單位＋別人用「其他」填過的單位
+      return UNITS.concat(Object.keys(DATA).filter(u => UNITS.indexOf(u) < 0));
+    }
+    function renderUnits() {
+      const list = allUnits();
+      el("units").innerHTML = list.map(function (u, i) {
+        const r = DATA[u];
+        return `<button type="button" class="unit-btn${r ? " done" : ""}${u === SEL ? " sel" : ""}" data-i="${i}">${esc(u)}<small>${r ? "✅ 已填 " + esc(fmtTime(r["時間"])) : "尚未填寫"}</small></button>`;
+      }).join("") + `<button type="button" class="unit-btn${SEL === "__other" ? " sel" : ""}" data-i="other">其他單位<small>清單沒有的請選這個</small></button>`;
+      el("units").querySelectorAll(".unit-btn").forEach(b => b.addEventListener("click", function () {
+        pick(b.dataset.i === "other" ? "__other" : list[Number(b.dataset.i)]);
+      }));
+    }
+    function curUnit() { return SEL === "__other" ? el("i_other").value.trim() : SEL; }
+    function pick(u) {
+      SEL = u; renderUnits();
+      el("otherBox").style.display = u === "__other" ? "" : "none";
+      el("formBox").style.display = "";
+      el("i_result").innerHTML = "";
+      const r = u === "__other" ? null : DATA[u];
+      el("prevInfo").innerHTML = r
+        ? `<div class="notice">這個單位已經填過（${esc(fmtTime(r["時間"]))}，填表人：${esc(r["填表人"] || "")}）。下方已帶入目前內容，修改後再送出即可更新。</div>`
+        : "";
+      el("i_teacher").value = r ? (r["指導老師"] || "") : "";
+      el("i_text").value = r ? (r["介紹內容"] || "") : "";
+      el("i_note").value = r ? (r["備註"] || "") : "";
+      if (r && !el("i_who").value) el("i_who").value = r["填表人"] || "";
+      count();
+      if (u === "__other") el("i_other").focus(); else el("i_who").focus();
+    }
+    function count() {
+      const n = el("i_text").value.replace(/\s/g, "").length, c = el("i_cnt");
+      c.textContent = `目前 ${n} 字（建議 ${MIN}～${MAX} 字，約 ${Math.max(1, Math.round(n / 4.5))} 秒）` + (n > MAX ? "　字數有點多，司儀可能唸不完，建議精簡。" : n && n < MIN ? "　可以再多寫一點。" : "");
+      c.className = "cnt" + (n > MAX ? " warn" : "");
+    }
+    el("i_text").addEventListener("input", count);
+
+    async function load() {
+      try {
+        const res = await apiGet("intros");
+        DATA = {}; (res.rows || []).forEach(r => { DATA[String(r["單位"])] = r; });
+      } catch (e) { toast("讀取已填資料失敗：" + e.message, "err"); }
+      renderUnits();
+    }
+
+    el("i_go").addEventListener("click", async function () {
+      if (BUSY) return;
+      const unit = curUnit(), who = el("i_who").value.trim(), text = el("i_text").value.trim();
+      if (!unit) return toast(SEL === "__other" ? "請輸入單位名稱" : "請先選擇進場單位", "err");
+      if (!who) return toast("請填寫填表人姓名", "err");
+      if (!text) return toast("請填寫介紹內容", "err");
+      BUSY = true; const b = el("i_go"); setBusy(b, true, "送出中…");
+      try {
+        await apiPost("submitIntro", { 單位: unit, 填表人: who, 指導老師: el("i_teacher").value.trim(), 介紹內容: text, 備註: el("i_note").value.trim() });
+        el("i_result").innerHTML = `<div class="done-box">✅ 已收到「${esc(unit)}」的介紹詞，謝謝！<br><span style="font-size:14px">不用再按一次。之後要修改，回到這頁選同一個單位再送出即可。</span></div>`;
+        await load();
+        if (SEL === "__other") SEL = unit;
+        renderUnits();
+      } catch (e) {
+        el("i_result").innerHTML = '<div class="error">' + esc(e.message) + '（內容可能已經送到，重新整理頁面看單位是否顯示「已填」；再送一次也不會有問題）</div>';
+      } finally { BUSY = false; setBusy(b, false); }
+    });
+
+    load();
+  </script>
+</body>
+</html>

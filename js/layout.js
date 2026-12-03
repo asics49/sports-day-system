@@ -11,6 +11,7 @@ const NAV = [
   { href: "query.html",    label: "成績查詢",   key: "query" },
   { href: "ranking.html",  label: "班級積分",   key: "ranking" },
   { href: "draw.html",     label: "道次分配",   key: "draw" },
+  { href: "intro.html",    label: "進場介紹詞", key: "intro" },
   { href: "score.html",    label: "成績輸入",   key: "score" },
   { href: "admin.html",    label: "管理",       key: "admin" },
 ];
