@@ -12,7 +12,7 @@ const NAV = [
   { href: "ranking.html",  label: "班級積分",   key: "ranking" },
   { href: "draw.html",     label: "道次分配",   key: "draw" },
   { href: "intro.html",    label: "介紹詞填寫", key: "intro" },
-  { href: "staff.html",    label: "教職員報名", key: "staff" },
+  { href: "staff.html",    label: "趣味競賽報名", key: "staff" },
   { href: "score.html",    label: "成績輸入",   key: "score" },
   { href: "admin.html",    label: "管理",       key: "admin" },
 ];

@@ -6,7 +6,7 @@
   <title>管理 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261203c">
+  <link rel="stylesheet" href="css/style.css?v=20261203d">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
   <style>
@@ -99,7 +99,7 @@
         <option value="award">獎狀名單與套印（獎品組）</option>
         <option value="total">團體總錦標積分表（紀錄組）</option>
         <option value="intro">進場／表演介紹詞（典禮組）</option>
-        <option value="staff">教職員趣味競賽報名</option>
+        <option value="staff">趣味競賽報名（教職員工、社區里民）</option>
         <option value="user">帳號管理</option>
       </select>
       <div id="noPermMsg" class="notice" style="display:none;margin-top:8px">此帳號沒有任何管理功能的權限。報名請到「<a href="register.html">線上報名</a>」、成績輸入請到「<a href="score.html">成績輸入</a>」；需要其他權限請洽管理者。</div>
@@ -396,11 +396,11 @@
       </section>
     </div>
 
-    <!-- 教職員趣味競賽報名 -->
+    <!-- 趣味競賽報名 -->
     <div class="func-panel" id="staffWrap" style="display:none">
       <section class="card">
-        <h2>教職員趣味競賽報名</h2>
-        <p class="muted" style="margin-top:0">各單位在「<a href="staff.html" target="_blank">教職員報名</a>」頁自己填（不用登入），同一隊填多次以最後一次為準。項目名稱、每隊人數、建議單位在 <code>js/config.js</code> 的 <code>staffGame</code>。</p>
+        <h2>趣味競賽報名（教職員工、社區里民）</h2>
+        <p class="muted" style="margin-top:0">各單位在「<a href="staff.html" target="_blank">趣味競賽報名</a>」頁自己填（不用登入），同一隊填多次以最後一次為準。項目名稱、每隊人數、建議單位在 <code>js/config.js</code> 的 <code>staffGame</code>。</p>
         <div class="row">
           <button class="btn" id="st_load" type="button">重新載入</button>
           <button class="btn ghost" id="st_print" type="button">🖨 列印報名總表／計時紀錄表</button>
@@ -446,10 +446,10 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=20261203c"></script>
-  <script src="js/api.js?v=20261203c"></script>
-  <script src="js/layout.js?v=20261203c"></script>
-  <script src="js/sched.js?v=20261203c"></script>
+  <script src="js/config.js?v=20261203d"></script>
+  <script src="js/api.js?v=20261203d"></script>
+  <script src="js/layout.js?v=20261203d"></script>
+  <script src="js/sched.js?v=20261203d"></script>
   <script>
     const AUTH_KEY = "yc_auth";
     let AUTH = null, EVENTS = [];
@@ -772,7 +772,7 @@
       catch (e) { el("in_msg").select(); document.execCommand("copy"); toast("已複製（若沒有成功，請手動全選複製）", "ok"); }
     });
 
-    /* ---- 教職員趣味競賽報名 ---- */
+    /* ---- 趣味競賽報名 ---- */
     let ST_LIST = [], ST_LOADED = false;
     const STG = CONFIG.staffGame || {}, ST_SIZE = STG.teamSize || 8, ST_NAME = STG.name || "趣味競賽";
     function stSplit(s) { return String(s || "").split("、").map(x => x.trim()).filter(Boolean); }
@@ -799,7 +799,7 @@
           <td style="font-size:13px">${esc(x["聯絡人"] || "")}<br><span class="muted">${esc(inFmt(x["時間"]))}${Number(x["版本數"]) > 1 ? "（第 " + Number(x["版本數"]) + " 次）" : ""}</span></td>
           <td>${hasPerm(AUTH, "教職員報名") ? `<button class="btn red" style="padding:4px 10px" onclick="stDelete(${i})">刪除</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="muted">還沒有隊伍報名。</p>';
       const url = location.href.replace(/admin\.html.*$/, "staff.html");
-      el("st_msg").value = `【${CONFIG.eventTitle || "運動會"}】教職員工趣味競賽「${ST_NAME}」報名\n以單位為一隊，每隊 ${ST_SIZE} 人接力，計時制、總耗時最短者獲勝。${STG.deadline ? "\n報名截止：" + STG.deadline : ""}\n報名網址（不用登入，比賽規則也在這頁）：${url}\n` +
+      el("st_msg").value = `【${CONFIG.eventTitle || "運動會"}】趣味競賽「${ST_NAME}」報名\n教職員工、社區里民都可以參加，以單位為一隊，每隊 ${ST_SIZE} 人接力，計時制、總耗時最短者獲勝。${STG.deadline ? "\n報名截止：" + STG.deadline : ""}\n報名網址（不用登入，比賽規則也在這頁）：${url}\n` +
         (ST_LIST.length ? `\n目前已報名：${ST_LIST.map(x => x["隊伍"]).join("、")}` : "") + (todo.length ? `\n尚未報名：${todo.join("、")}` : "");
     }
     async function stDelete(i) {
@@ -810,7 +810,7 @@
     }
     function stPrint() {
       if (!ST_LIST.length) return toast("還沒有隊伍報名", "err");
-      const title = (CONFIG.eventTitle || "運動會") + " 教職員工趣味競賽「" + ST_NAME + "」";
+      const title = (CONFIG.eventTitle || "運動會") + " 趣味競賽「" + ST_NAME + "」";
       const cols = Math.max(ST_SIZE, ...ST_LIST.map(x => x.mems.length));
       const th = Array.from({ length: cols }, (_, k) => `<th>第${k + 1}棒</th>`).join("");
       const rows = ST_LIST.map((x, i) => `<tr><td>${i + 1}</td><td><b>${esc(x["隊伍"])}</b></td>${Array.from({ length: cols }, (_, k) => `<td>${esc(x.mems[k] || "")}</td>`).join("")}<td>${esc(x.subs.join("、"))}</td><td></td><td></td></tr>`).join("");
@@ -832,8 +832,8 @@
       const aoa = [head].concat(ST_LIST.map((x, i) => [i + 1, x["隊伍"], x["單位"] || "", x["聯絡人"] || ""].concat(Array.from({ length: cols }, (_, k) => x.mems[k] || ""), [x.subs.join("、"), x.mems.length, x["備註"] || "", inFmt(x["時間"]), x["版本數"] || "", "", ""])));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       ws["!cols"] = [{ wch: 4 }, { wch: 14 }, { wch: 12 }, { wch: 10 }].concat(Array.from({ length: cols }, () => ({ wch: 9 })), [{ wch: 16 }, { wch: 6 }, { wch: 24 }, { wch: 12 }, { wch: 8 }, { wch: 10 }, { wch: 6 }]);
-      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "教職員報名");
-      XLSX.writeFile(wb, "教職員趣味競賽報名_" + ST_NAME + ".xlsx");
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "趣味競賽報名");
+      XLSX.writeFile(wb, "趣味競賽報名_" + ST_NAME + ".xlsx");
     }
     el("st_load").addEventListener("click", stLoad);
     el("st_print").addEventListener("click", stPrint);
@@ -851,7 +851,7 @@
     // 勾選框旁的說明（對應管理頁「選擇功能」或其他頁面）
     const PERM_TIP = { 報名: "線上報名、道次抽籤", 成績: "成績輸入頁", 公告: "發布公告", 行事曆: "賽事行事曆管理", 秩序冊: "秩序冊產生、抽籤重抽",
       報名管理: "報名管理", 催繳通知: "未報名班級", 紀錄表: "成績紀錄表", 晉級名單: "決賽晉級名單",
-      獎狀: "獎狀名單與套印", 總錦標: "團體總錦標積分表", 介紹詞: "進場介紹詞彙整匯出", 教職員報名: "教職員趣味競賽報名彙整" };
+      獎狀: "獎狀名單與套印", 總錦標: "團體總錦標積分表", 介紹詞: "進場介紹詞彙整匯出", 教職員報名: "趣味競賽報名彙整（教職員工、社區里民）" };
     el("u_perms").innerHTML = ALL_PERMS.map(p => `<label style="display:flex;align-items:center;gap:6px;margin:0" title="${esc(PERM_TIP[p] || "")}"><input type="checkbox" class="u_perm" value="${p}" style="width:auto">${p}<span class="muted" style="font-weight:400;font-size:12px">${PERM_TIP[p] && PERM_TIP[p] !== p ? "（" + esc(PERM_TIP[p]) + "）" : ""}</span></label>`).join("");
     function setPermBoxes(list) { document.querySelectorAll(".u_perm").forEach(c => c.checked = list.indexOf(c.value) >= 0); }
     function syncPermBoxesToRole() {
