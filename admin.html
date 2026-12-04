@@ -6,7 +6,7 @@
   <title>管理 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261203d">
+  <link rel="stylesheet" href="css/style.css?v=20261204a">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
   <style>
@@ -381,12 +381,23 @@
     <div class="func-panel" id="introWrap" style="display:none">
       <section class="card">
         <h2>進場／表演介紹詞（典禮組）</h2>
-        <p class="muted" style="margin-top:0">各進場單位與表演單位在「<a href="intro.html" target="_blank">進場／表演介紹詞填寫</a>」頁自己填（不用登入），這裡彙整、匯出給司儀。順序依 <code>js/config.js</code> 的 <code>introUnits</code>（當天出場順序），清單外的單位排在最後。同一單位填多次以最後一次為準。</p>
+        <p class="muted" style="margin-top:0">各進場單位與表演單位在「<a href="intro.html" target="_blank">進場／表演介紹詞填寫</a>」頁自己填（不用登入），這裡彙整、匯出給司儀。順序依下方「單位清單」（當天出場順序，可新增、刪除、排序、改名），清單外的單位排在最後。同一單位填多次以最後一次為準。</p>
         <div class="row">
           <button class="btn" id="in_load" type="button">重新載入</button>
           <button class="btn ghost" id="in_word" type="button">⬇ 匯出 Word（司儀稿）</button>
           <button class="btn ghost" id="in_xlsx" type="button">⬇ 匯出 Excel</button>
         </div>
+        <details id="in_edBox" style="margin-top:12px;display:none"><summary style="cursor:pointer;font-weight:700">✏️ 單位清單（新增／刪除／排序／改名）</summary>
+          <p class="muted" style="margin:8px 0">填寫頁的單位按鈕、這裡的列表、匯出的 Word／Excel 都依這個順序。「說明」是單位旁的小字（例如「進場」「表演 8:50《節目名稱》」）。<b>改完要按「儲存單位清單」才會生效。</b>改名時，已填的介紹詞會跟著改成新名稱；刪除單位不會刪掉已填的介紹詞（會排在最後，要刪請用列表的「刪除」）。</p>
+          <div id="in_ed"></div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn ghost" id="in_edAdd" type="button">＋ 新增單位</button>
+            <button class="btn" id="in_edSave" type="button">儲存單位清單</button>
+            <button class="btn ghost" id="in_edReset" type="button">復原（不儲存）</button>
+            <button class="btn ghost" id="in_edDefault" type="button">改回預設清單</button>
+          </div>
+          <div id="in_edMsg" style="margin-top:6px"></div>
+        </details>
         <div id="in_sum" style="margin-top:10px"></div>
         <div id="in_list" style="margin-top:10px"><p class="muted">選這個功能後會自動載入。</p></div>
         <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:700">通知未填單位的文字</summary>
@@ -446,10 +457,10 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=20261203d"></script>
-  <script src="js/api.js?v=20261203d"></script>
-  <script src="js/layout.js?v=20261203d"></script>
-  <script src="js/sched.js?v=20261203d"></script>
+  <script src="js/config.js?v=20261204a"></script>
+  <script src="js/api.js?v=20261204a"></script>
+  <script src="js/layout.js?v=20261204a"></script>
+  <script src="js/sched.js?v=20261204a"></script>
   <script>
     const AUTH_KEY = "yc_auth";
     let AUTH = null, EVENTS = [];
@@ -695,9 +706,9 @@
     };
 
     /* ---- 進場介紹詞（典禮組）---- */
-    let IN_LIST = [], IN_LOADED = false;
+    let IN_LIST = [], IN_LOADED = false, IN_UNITS = [], IN_NOTES = {}, IN_ED = [], IN_CUSTOM = false;
     function inFmt(t) { const d = new Date(t); return isNaN(d) ? "" : (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
-    function inNote(u) { const n = (CONFIG.introNotes || {})[u]; return n ? `<div class="muted" style="font-size:12px">${esc(n)}</div>` : ""; }
+    function inNote(u) { const n = IN_NOTES[u]; return n ? `<div class="muted" style="font-size:12px">${esc(n)}</div>` : ""; }
     function inLen(s) { return String(s || "").replace(/\s/g, "").length; }
     async function inLoad() {
       IN_LOADED = true;
@@ -705,10 +716,14 @@
       try {
         const res = await apiGet("intros"), by = {};
         (res.rows || []).forEach(r => { by[String(r["單位"])] = r; });
-        const units = (CONFIG.introUnits || []).slice();
+        const ul = introUnitList(res);
+        IN_CUSTOM = Array.isArray(res.units);
+        IN_UNITS = ul.map(x => x.單位); IN_NOTES = {}; ul.forEach(x => { IN_NOTES[x.單位] = x.說明; });
+        const units = IN_UNITS.slice();
         Object.keys(by).forEach(u => { if (units.indexOf(u) < 0) units.push(u); });
         IN_LIST = units.map((u, i) => ({ 順序: i + 1, 單位: u, r: by[u] || null }));
         inRender();
+        inEdReset();
       } catch (e) { box.innerHTML = '<div class="error">' + esc(e.message) + '</div>'; IN_LOADED = false; }
     }
     function inRender() {
@@ -740,7 +755,7 @@
       const cell = "border:1px solid #000;padding:6px 8px;vertical-align:top;";
       const rows = IN_LIST.map(x => {
         const r = x.r, body = r ? esc(r["介紹內容"]).replace(/\n/g, "<br>") : "";
-        const nt = (CONFIG.introNotes || {})[x.單位];
+        const nt = IN_NOTES[x.單位];
         const unit = esc(x.單位) + (nt ? `<br><span style="font-size:10pt">${esc(nt)}</span>` : "") + (r && r["指導老師"] ? `<br><span style="font-size:10pt">（${esc(r["指導老師"])}）</span>` : "");
         return `<tr><td style="${cell}text-align:center">${x.順序}</td><td style="${cell}">${unit}</td><td style="${cell}">${body}</td></tr>`;
       }).join("");
@@ -757,13 +772,70 @@
       if (!IN_LIST.length) return toast("請先載入資料", "err");
       const aoa = [["順序", "單位", "說明", "介紹內容", "指導老師／帶隊者", "字數", "填表人", "填寫時間", "填寫次數", "備註"]].concat(IN_LIST.map(x => {
         const r = x.r || {};
-        return [x.順序, x.單位, (CONFIG.introNotes || {})[x.單位] || "", r["介紹內容"] || "（尚未填寫）", r["指導老師"] || "", x.r ? inLen(r["介紹內容"]) : "", r["填表人"] || "", x.r ? inFmt(r["時間"]) : "", r["版本數"] || "", r["備註"] || ""];
+        return [x.順序, x.單位, IN_NOTES[x.單位] || "", r["介紹內容"] || "（尚未填寫）", r["指導老師"] || "", x.r ? inLen(r["介紹內容"]) : "", r["填表人"] || "", x.r ? inFmt(r["時間"]) : "", r["版本數"] || "", r["備註"] || ""];
       }));
       const ws = XLSX.utils.aoa_to_sheet(aoa);
       ws["!cols"] = [{ wch: 6 }, { wch: 14 }, { wch: 24 }, { wch: 70 }, { wch: 20 }, { wch: 6 }, { wch: 10 }, { wch: 12 }, { wch: 8 }, { wch: 30 }];
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "進場介紹詞");
       XLSX.writeFile(wb, "運動會進場介紹詞.xlsx");
     }
+    // 單位清單編輯（IN_ED：{單位, 說明, 原名}；原名空白＝新加的）
+    function inEdReset() {
+      IN_ED = IN_UNITS.map(u => ({ 單位: u, 說明: IN_NOTES[u] || "", 原名: u }));
+      el("in_edBox").style.display = hasPerm(AUTH, "介紹詞") ? "" : "none";
+      el("in_edMsg").innerHTML = IN_CUSTOM ? "" : '<p class="muted" style="margin:0">目前使用預設清單（config.js），儲存後改用這裡的設定。</p>';
+      inEdRender();
+    }
+    function inEdRender() {
+      el("in_ed").innerHTML = `<div style="overflow-x:auto"><table class="table"><thead><tr><th style="width:44px">順序</th><th>單位名稱</th><th>說明（選填）</th><th style="width:150px"></th></tr></thead><tbody>${
+        IN_ED.map((x, i) => {
+          const ren = x.原名 && x.原名 !== x.單位.trim() ? `<div class="muted" style="font-size:12px">原名：${esc(x.原名)}</div>` : (!x.原名 ? '<div class="muted" style="font-size:12px">新增</div>' : "");
+          return `<tr><td>${i + 1}</td>
+            <td><input value="${esc(x.單位)}" maxlength="30" oninput="inEdSet(${i},'單位',this.value)">${ren}</td>
+            <td><input value="${esc(x.說明)}" maxlength="60" placeholder="例：進場、表演 8:50《節目》" oninput="inEdSet(${i},'說明',this.value)"></td>
+            <td style="white-space:nowrap"><button class="btn ghost" style="padding:4px 9px" type="button" onclick="inEdMove(${i},-1)" ${i ? "" : "disabled"}>▲</button>
+              <button class="btn ghost" style="padding:4px 9px" type="button" onclick="inEdMove(${i},1)" ${i < IN_ED.length - 1 ? "" : "disabled"}>▼</button>
+              <button class="btn red" style="padding:4px 9px" type="button" onclick="inEdDel(${i})">✕</button></td></tr>`;
+        }).join("") || '<tr><td colspan="4" class="muted">清單是空的，按「＋ 新增單位」。</td></tr>'}</tbody></table></div>`;
+    }
+    window.inEdSet = function (i, k, v) { if (IN_ED[i]) IN_ED[i][k] = v; };
+    window.inEdMove = function (i, d) {
+      const j = i + d; if (j < 0 || j >= IN_ED.length) return;
+      const t = IN_ED[i]; IN_ED[i] = IN_ED[j]; IN_ED[j] = t; inEdRender();
+    };
+    window.inEdDel = function (i) {
+      const x = IN_ED[i]; if (!x) return;
+      const name = x.原名 || x.單位;
+      if (IN_LIST.some(y => y.單位 === name && y.r) && !confirm("「" + name + "」已經填了介紹詞。移出清單後，介紹詞仍會保留並排在最後（要刪除請用下方列表的「刪除」）。確定移出清單？")) return;
+      IN_ED.splice(i, 1); inEdRender();
+    };
+    el("in_edAdd").addEventListener("click", function () {
+      IN_ED.push({ 單位: "", 說明: "", 原名: "" }); inEdRender();
+      const ins = el("in_ed").querySelectorAll("tbody tr:last-child input"); if (ins[0]) ins[0].focus();
+    });
+    el("in_edReset").addEventListener("click", inEdReset);
+    el("in_edDefault").addEventListener("click", function () {
+      if (!confirm("把清單換成預設（config.js）的單位？換完還要按「儲存單位清單」才會生效。")) return;
+      const notes = CONFIG.introNotes || {};
+      IN_ED = (CONFIG.introUnits || []).map(u => ({ 單位: u, 說明: notes[u] || "", 原名: IN_UNITS.indexOf(u) >= 0 ? u : "" }));
+      inEdRender();
+    });
+    el("in_edSave").addEventListener("click", async function () {
+      const units = IN_ED.map(x => ({ 單位: x.單位.trim(), 說明: x.說明.trim(), 原名: x.原名 }));
+      const bad = units.findIndex(x => !x.單位);
+      if (bad >= 0) return toast("第 " + (bad + 1) + " 個單位名稱是空的", "err");
+      const seen = {};
+      for (const x of units) { if (seen[x.單位]) return toast("單位「" + x.單位 + "」重複了", "err"); seen[x.單位] = 1; }
+      const renamed = units.filter(x => x.原名 && x.原名 !== x.單位);
+      const clash = renamed.filter(x => IN_LIST.some(y => y.單位 === x.單位 && y.r));
+      if (clash.length && !confirm("「" + clash.map(x => x.單位).join("、") + "」已經有人填過介紹詞，改名後兩份會合併（以較晚填的為準）。確定？")) return;
+      const b = this; setBusy(b, true, "儲存中…");
+      try {
+        const res = await apiPost("setIntroUnits", { token: AUTH.token, units });
+        toast(res.msg, "ok"); await inLoad();
+      } catch (e) { el("in_edMsg").innerHTML = '<div class="error">' + esc(e.message) + '（可能已經存進去了，按「重新載入」看看；再按一次儲存也不會有問題）</div>'; }
+      finally { setBusy(b, false); }
+    });
     el("in_load").addEventListener("click", inLoad);
     el("in_word").addEventListener("click", inWord);
     el("in_xlsx").addEventListener("click", inExcel);

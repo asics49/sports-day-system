@@ -23,7 +23,7 @@ async function parseApiResponse(res) {
 
 // 重送也不會造成重複或錯誤的動作，遇到結果遺失可以自動再送一次
 // register：後端會略過已報名的項目（2026-10-12 起座號也統一比對，不會再因「08」vs「8」重複）；updatestudent 是「設定成」，重送結果一樣
-const RETRY_SAFE_POST = ["login", "googlelogin", "submitscore", "deletescore", "deleteregbatch", "importreg", "register", "updatestudent", "submitprelim", "seteventprelim", "drawlane", "submitintro", "submitstaffreg"];
+const RETRY_SAFE_POST = ["login", "googlelogin", "submitscore", "deletescore", "deleteregbatch", "importreg", "register", "updatestudent", "submitprelim", "seteventprelim", "drawlane", "submitintro", "submitstaffreg", "setintrounits"];
 
 async function withRetry(fn, times) {
   for (let i = 0; ; i++) {
@@ -176,4 +176,12 @@ function setBusy(node, busy, text) {
   node.disabled = busy;
   if (busy) { node.dataset.old = node.textContent; node.textContent = text || "處理中…"; }
   else if (node.dataset.old) node.textContent = node.dataset.old;
+}
+
+// 介紹詞單位清單：後端「介紹詞單位」分頁有設定就用它，沒有就用 config.js 的 introUnits／introNotes。
+// 回傳 [{單位, 說明}]（依出場順序）
+function introUnitList(res) {
+  if (res && Array.isArray(res.units)) return res.units.map(u => ({ 單位: String(u["單位"]), 說明: String(u["說明"] || "") }));
+  const notes = CONFIG.introNotes || {};
+  return (CONFIG.introUnits || []).map(u => ({ 單位: u, 說明: notes[u] || "" }));
 }
