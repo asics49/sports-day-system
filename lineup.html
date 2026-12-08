@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>4×100 公尺接力決賽出賽名單 · 右昌國小運動會</title>
+  <link rel="icon" href="assets/banner-small.jpg">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=20261208b">
+  <style>
+    .lu-ev { margin-top: 14px; }
+    .lu-ev h3 { margin: 0 0 6px; }
+    .lu-tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
+    .lu-tbl th, .lu-tbl td { border: 1px solid var(--line, #ddd); padding: 6px 8px; text-align: center; }
+    .lu-tbl th { background: #fff4d6; }
+    .lu-tbl td.nm { text-align: left; }
+    .lu-tbl tr.done td.st { color: #1a7f37; font-weight: 700; }
+    .lu-tbl tr.todo td.st { color: #c92a2a; font-weight: 700; }
+    .lu-tbl tr.sel td { background: #fff8e1; }
+    .runners { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+    .deadline { font-size: 17px; font-weight: 700; color: #b3541e; }
+    .done-box { border: 2px solid #2b8a3e; background: #ebfbee; border-radius: 12px; padding: 14px 16px; margin-top: 12px; font-size: 17px; }
+    @media print { .site-header, .site-nav, .site-footer, .no-print { display: none !important; } }
+  </style>
+</head>
+<body data-page="lineup">
+  <main>
+    <section class="card no-print">
+      <h2>📝 4×100 公尺接力決賽 出賽名單</h2>
+      <p class="muted" style="margin-top:0">5、6 年級 4×100 公尺接力預賽晉級決賽的班級，請導師登入後填寫<b>決賽出賽的 4 位選手（依第 1～4 棒）</b>。可以重複送出修改，以最後一次為準。</p>
+      <div class="deadline" id="dl"></div>
+      <div id="loginBox" style="margin-top:12px"></div>
+      <div id="formBox" style="display:none;margin-top:12px">
+        <div class="row" style="align-items:end">
+          <div style="min-width:300px"><label>項目與班級</label><select id="pick"></select></div>
+        </div>
+        <div id="prev" style="margin-top:8px"></div>
+        <div class="runners" id="runners"></div>
+        <datalist id="names"></datalist>
+        <p class="muted" style="font-size:13px;margin:6px 0 0">輸入框可直接選本班報名過的名字，也可以自己打字。</p>
+        <div style="margin-top:12px"><button class="btn" id="go" type="button">送出出賽名單</button></div>
+        <div id="result"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">📋 各班繳交狀況</h2>
+        <button class="btn ghost no-print" type="button" onclick="print()">🖨 列印</button>
+      </div>
+      <div id="board"><p class="muted">載入中…</p></div>
+    </section>
+  </main>
+
+  <script src="js/config.js?v=20261208b"></script>
+  <script src="js/api.js?v=20261208b"></script>
+  <script src="js/layout.js?v=20261208b"></script>
+  <script>
+    function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+    const AUTH_KEY = "yc_auth";
+    let AUTH = null; try { AUTH = JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) {}
+    if (isStaleAuth(AUTH)) AUTH = null;
+    let FIN = {}, DRAWS = [], LU = {}, DEADLINE = null, SIZE = 4, CODES = [], REGS = [], BUSY = false;
+    const key = (code, cls) => code + "|" + cls;
+    const passed = () => DEADLINE && new Date() > DEADLINE;
+    const isAdmin = () => AUTH && hasPerm(AUTH, "秩序冊");
+    function fmtDL(d) { return (d.getMonth() + 1) + "/" + d.getDate() + "（" + "日一二三四五六"[d.getDay()] + "）" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+    function fmtTime(t) { const d = new Date(t); return isNaN(d) ? "" : (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); }
+    function slotOf(code, cls) {
+      const f = FIN[code], r = DRAWS.find(x => x["年級"] === f.pool && normalizeClassName(x["班級"]) === cls);
+      if (!r) return null;
+      return { g: Number(r["組"]) || 1, l: Number(r["道次"]), multi: (f.layout || []).length > 1 };
+    }
+
+    async function load() {
+      try {
+        const [d, lu] = await Promise.all([apiGet("draw"), apiGet("lineups")]);
+        FIN = d.finals || {}; DRAWS = d.rows || []; CODES = (lu.codes || []).filter(c => FIN[c]); SIZE = lu.size || 4;
+        DEADLINE = lu.deadline ? new Date(lu.deadline) : null;
+        LU = {}; (lu.rows || []).forEach(r => { LU[key(r["項目代碼"], normalizeClassName(r["班級"]))] = r; });
+      } catch (e) { el("board").innerHTML = '<div class="error">讀取失敗：' + esc(e.message) + '</div>'; return; }
+      el("dl").textContent = DEADLINE ? (passed() ? "⛔ 已於 " + fmtDL(DEADLINE) + " 截止（要修改請聯絡體育組）" : "⏰ 繳交期限：" + fmtDL(DEADLINE) + " 前") : "";
+      renderBoard(); renderLogin();
+    }
+
+    function renderBoard() {
+      const sel = el("pick") && el("pick").value;
+      el("board").innerHTML = CODES.map(function (code) {
+        const f = FIN[code];
+        if (!(f.classes || []).length) return `<div class="lu-ev"><h3>${esc(f.label)} 決賽</h3><p class="muted">預賽晉級名單還沒產生。</p></div>`;
+        const list = f.classes.map(c => ({ c, s: slotOf(code, c) })).sort((a, b) => (a.s ? a.s.g * 10 + a.s.l : 999) - (b.s ? b.s.g * 10 + b.s.l : 999));
+        const done = list.filter(x => LU[key(code, x.c)]).length;
+        return `<div class="lu-ev"><h3>${esc(f.label)} 決賽 <small class="muted">已繳 ${done} / ${list.length} 班</small></h3>
+          <table class="lu-tbl"><thead><tr><th style="width:16%">組別／道次</th><th style="width:14%">班級</th>${Array.from({ length: SIZE }, (_, i) => `<th>第 ${i + 1} 棒</th>`).join("")}<th style="width:14%">狀態</th></tr></thead><tbody>
+          ${list.map(x => {
+            const r = LU[key(code, x.c)], nm = r ? r["選手"] : [];
+            const where = x.s ? (x.s.multi ? "第" + x.s.g + "組 " : "") + x.s.l + " 道" : "未抽籤";
+            return `<tr class="${r ? "done" : "todo"}${sel === key(code, x.c) ? " sel" : ""}"><td>${esc(where)}</td><td><b>${esc(x.c)}</b></td>${Array.from({ length: SIZE }, (_, i) => `<td>${esc(nm[i] || "")}</td>`).join("")}<td class="st">${r ? "✅ " + esc(fmtTime(r["時間"])) : "未繳交"}</td></tr>`;
+          }).join("")}</tbody></table></div>`;
+      }).join("") || '<div class="notice">目前沒有需要填出賽名單的項目。</div>';
+    }
+
+    function renderLogin() {
+      const box = el("loginBox");
+      if (!AUTH || !AUTH.token) {
+        el("formBox").style.display = "none";
+        if (el("l_email")) return;
+        box.innerHTML = `<p class="muted" style="margin:0 0 8px">請用年級帳號登入（5 年級＝yocps05、6 年級＝yocps06，密碼同帳號）。</p>
+          <div class="row" style="align-items:end">
+            <div style="min-width:160px"><label>帳號</label><input id="l_email" autocomplete="username"></div>
+            <div style="min-width:160px"><label>密碼</label><input id="l_pw" type="password" autocomplete="current-password"></div>
+            <div><button class="btn" id="l_go" type="button">登入</button></div></div><div id="l_msg"></div>`;
+        const go = async function () {
+          const email = el("l_email").value.trim(), pw = el("l_pw").value;
+          if (!email || !pw) return toast("請輸入帳號與密碼", "err");
+          const b = el("l_go"); setBusy(b, true, "登入中…");
+          try { const r = await apiPost("login", { email, password: pw }); AUTH = r; localStorage.setItem(AUTH_KEY, JSON.stringify(r)); toast("登入成功", "ok"); box.innerHTML = ""; renderLogin(); }
+          catch (e) { el("l_msg").innerHTML = '<div class="error">' + esc(e.message) + '</div>'; setBusy(b, false); }
+        };
+        el("l_go").addEventListener("click", go);
+        el("l_pw").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+        return;
+      }
+      box.innerHTML = `<p class="muted" style="margin:0;font-size:13px">目前登入：<b>${esc(AUTH.name || AUTH.email || "")}</b>　<a href="#" id="l_out">登出／換帳號</a></p>`;
+      el("l_out").addEventListener("click", e => { e.preventDefault(); localStorage.removeItem(AUTH_KEY); AUTH = null; box.innerHTML = ""; renderLogin(); });
+      if (!hasPerm(AUTH, "報名")) { box.innerHTML += '<div class="notice">這個帳號沒有填寫權限。</div>'; el("formBox").style.display = "none"; return; }
+      const lim = AUTH.grade || "";
+      const opts = [];
+      CODES.forEach(code => { const f = FIN[code]; if (lim && f.grade !== lim) return; (f.classes || []).forEach(c => opts.push({ code, c, t: f.label + "｜" + c })); });
+      if (!opts.length) { box.innerHTML += `<div class="notice">${esc(lim || "")}沒有需要填出賽名單的班級。</div>`; el("formBox").style.display = "none"; return; }
+      const keep = el("pick").value;
+      el("pick").innerHTML = '<option value="">請選擇</option>' + opts.map(o => `<option value="${esc(key(o.code, o.c))}">${esc(o.t)}${LU[key(o.code, o.c)] ? "（已繳）" : ""}</option>`).join("");
+      if (keep) el("pick").value = keep;
+      el("formBox").style.display = "";
+      const locked = passed() && !isAdmin();
+      el("go").disabled = locked;
+      if (locked) el("go").textContent = "已截止";
+      onPick();
+    }
+
+    async function loadRegs() {
+      if (REGS.length) return;
+      try { const [a, b] = await Promise.all([apiGet("reglist", { grade: "5年級" }), apiGet("reglist", { grade: "6年級" })]); REGS = (a.regs || []).concat(b.regs || []); } catch (e) {}
+    }
+    async function onPick() {
+      const v = el("pick").value;
+      el("result").innerHTML = "";
+      renderBoard();
+      if (!v) { el("runners").innerHTML = ""; el("prev").innerHTML = ""; return; }
+      const [code, cls] = v.split("|"), r = LU[v], sex = /M$/.test(code) ? "男" : "女";
+      el("prev").innerHTML = r ? `<div class="notice">已在 ${esc(fmtTime(r["時間"]))} 繳交（${esc(r["填寫者"])}）。下方已帶入目前名單，修改後再送出即可。</div>` : "";
+      el("runners").innerHTML = Array.from({ length: SIZE }, (_, i) => `<div><label>第 ${i + 1} 棒</label><input class="rn" list="names" maxlength="20" value="${esc(r ? r["選手"][i] || "" : "")}"></div>`).join("");
+      await loadRegs();
+      if (el("pick").value !== v) return;
+      const mine = REGS.filter(x => normalizeClassName(x["班級"]) === cls);
+      const first = mine.filter(x => x["項目代碼"] === code).map(x => x["姓名"]);
+      const other = mine.filter(x => String(x["性別"]) === sex).map(x => x["姓名"]);
+      const names = [...new Set(first.concat(other).map(s => String(s).trim()).filter(Boolean))];
+      el("names").innerHTML = names.map(n => `<option value="${esc(n)}">`).join("");
+    }
+    el("pick").addEventListener("change", onPick);
+
+    el("go").addEventListener("click", async function () {
+      if (BUSY) return;
+      const v = el("pick").value; if (!v) return toast("請先選擇項目與班級", "err");
+      const [code, cls] = v.split("|");
+      const names = Array.from(document.querySelectorAll(".rn")).map(x => x.value.trim());
+      if (names.some(n => !n)) return toast("請填滿第 1～" + SIZE + " 棒", "err");
+      if (new Set(names).size !== names.length) return toast("選手名字重複了", "err");
+      BUSY = true; const b = el("go"); setBusy(b, true, "送出中…");
+      try {
+        const res = await apiPost("submitLineup", { token: AUTH.token, code, cls, names });
+        el("result").innerHTML = `<div class="done-box">✅ ${esc(res.msg)}<br><span style="font-size:14px">不用再按一次；要修改再送出一次即可。</span></div>`;
+        await load();
+      } catch (e) {
+        el("result").innerHTML = '<div class="error">' + esc(e.message) + '（如果是網路問題，名單可能已送到，請看下方繳交狀況；再送一次也沒關係）</div>';
+        if (/登入/.test(e.message)) { localStorage.removeItem(AUTH_KEY); AUTH = null; renderLogin(); }
+        else load();
+      } finally { BUSY = false; setBusy(b, false); }
+    });
+
+    load();
+  </script>
+</body>
+</html>
