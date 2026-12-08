@@ -6,7 +6,7 @@
   <title>成績輸入 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261207a">
+  <link rel="stylesheet" href="css/style.css?v=20261208a">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
 </head>
@@ -79,9 +79,9 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261207a"></script>
-  <script src="js/api.js?v=20261207a"></script>
-  <script src="js/layout.js?v=20261207a"></script>
+  <script src="js/config.js?v=20261208a"></script>
+  <script src="js/api.js?v=20261208a"></script>
+  <script src="js/layout.js?v=20261208a"></script>
   <script>
     const AUTH_KEY = "yc_auth";
     let AUTH = null, EVENTS = [], REG = [];
@@ -549,8 +549,12 @@
         const out = {}, finals = d.finals || {}, rows = d.rows || [];
         Object.keys(finals).forEach(g => {
           const f = finals[g], m = {};
-          rows.filter(r => String(r["年級"]) === f.pool).forEach(r => { m[normalizeClassName(r["班級"])] = Number(r["道次"]); });
-          out[f.code] = { lanes: m, total: (f.classes || []).length, pool: f.pool };
+          const multi = (f.layout || []).length > 1;   // 400 接力 8 強分 2 組
+          rows.filter(r => String(r["年級"]) === f.pool).forEach(r => {
+            const g = Number(r["組"]) || 1, l = Number(r["道次"]);
+            m[normalizeClassName(r["班級"])] = { g, l, sort: g * 10 + l, text: multi ? "第" + g + "組 " + l + "道" : l };
+          });
+          out[f.code] = { lanes: m, total: (f.classes || []).length, pool: f.pool, multi };
         });
         return out;
       }).catch(() => { FIN_DRAW_P = null; return {}; });
@@ -565,8 +569,9 @@
       const team = isTeamEvent(EV_CUR), kind = riKind(EV_CUR), ev = EV_CUR;
       const evName = (ev["名稱"] === "跳高" ? "垂直跳（摸高器）" : ev["名稱"]) + " " + ev["組別"] + (ev["性別"] && ev["性別"] !== "混合" ? " " + ev["性別"] + "子組" : "");
       let list = FIN_LIST.filter(o => !o.extra);
-      const laneOf = o => draw ? draw.lanes[normalizeClassName(o.班級)] || "" : "";
-      if (draw && kind === "time") list = list.slice().sort((a, b) => (laneOf(a) || 99) - (laneOf(b) || 99));
+      const slot = o => draw ? draw.lanes[normalizeClassName(o.班級)] : null;
+      const laneOf = o => { const x = slot(o); return x ? x.text : ""; };
+      if (draw && kind === "time") list = list.slice().sort((a, b) => ((slot(a) || {}).sort || 99) - ((slot(b) || {}).sort || 99));
       let cols;
       if (kind === "time") cols = team ? ["道次", "班級", "成績（秒）", "名次", "備註"] : ["道次", "班級", "座號", "姓名", "成績（秒）", "名次", "備註"];
       else if (kind === "vj") cols = ["編號", "班級", "座號", "姓名", "站立摸高（cm）", "第1次摸高", "第2次摸高", "第3次摸高", "最佳摸高", "垂直跳成績", "名次", "備註"];
@@ -577,7 +582,7 @@
     function finDrawNote(draw, list, laneOf) {
       if (!draw) return "";
       const miss = list.filter(o => !laneOf(o)).map(o => normalizeClassName(o.班級));
-      return "道次依決賽抽籤結果" + (miss.length ? `（尚未抽籤：${miss.join("、")}，道次請手寫）` : "");
+      return "道次依決賽抽籤結果" + (draw.multi ? "（分組計時決賽，依成績排總名次）" : "") + (miss.length ? `（尚未抽籤：${miss.join("、")}，道次請手寫）` : "");
     }
     async function finPrint() {
       if (!FIN_LIST.filter(o => !o.extra).length) return toast("名單是空的", "err");

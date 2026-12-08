@@ -6,7 +6,7 @@
   <title>管理 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261207a">
+  <link rel="stylesheet" href="css/style.css?v=20261208a">
   <script src="https://accounts.google.com/gsi/client" async></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
   <style>
@@ -94,6 +94,7 @@
         <option value="program">秩序冊產生</option>
         <option value="reg">報名管理</option>
         <option value="rec">成績紀錄表（紙本）</option>
+        <option value="fin3">接力決賽三聯單／選手名單（紀錄組）</option>
         <option value="unreg">未報名班級（催繳通知）</option>
         <option value="qual">決賽晉級名單（公告／匯出）</option>
         <option value="award">獎狀名單與套印（獎品組）</option>
@@ -426,6 +427,26 @@
       </section>
     </div>
 
+    <!-- 接力決賽：成績紀錄三聯單、400 公尺接力決賽選手名單 -->
+    <div class="func-panel" id="fin3Wrap" style="display:none">
+      <section class="card">
+        <h2>接力決賽三聯單／選手名單（紀錄組）</h2>
+        <p class="muted" style="margin-top:0">低年級大隊接力（4 強）與高年級 400 公尺接力（8 強，分 2 組計時決賽）的決賽用表。組別、道次讀「<a href="draw.html" target="_blank">道次分配</a>」頁的決賽抽籤結果，晉級班級讀預賽成績；<b>抽籤完成後再印</b>（還沒抽的班道次空白）。</p>
+        <ul class="muted" style="margin:4px 0 8px;padding-left:20px;font-size:14px">
+          <li><b>成績紀錄三聯單</b>：一個項目一張 A4，切成三聯（第一聯 紀錄組存查、第二聯 典禮組司儀報告、第三聯 獎品組頒獎），內容相同，裁判填成績、名次後沿虛線剪開分送。</li>
+          <li><b>400 公尺接力決賽選手名單</b>：依組別、道次列出各班報名的接力選手（檢錄、司儀用），也可匯出 Excel。</li>
+        </ul>
+        <div id="f3_evs"><p class="muted">選這個功能後會自動載入。</p></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" id="f3_load" type="button">重新載入</button>
+          <button class="btn" id="f3_slip" type="button">🖨 列印成績紀錄三聯單</button>
+          <button class="btn" id="f3_list" type="button">🖨 列印 400 公尺接力決賽選手名單</button>
+          <button class="btn ghost" id="f3_xlsx" type="button">⬇ 選手名單 Excel</button>
+        </div>
+        <div id="f3_preview" style="margin-top:12px"></div>
+      </section>
+    </div>
+
     <!-- 帳號管理 -->
     <div class="func-panel" id="userWrap" style="display:none">
       <section class="card">
@@ -457,10 +478,10 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=20261207a"></script>
-  <script src="js/api.js?v=20261207a"></script>
-  <script src="js/layout.js?v=20261207a"></script>
-  <script src="js/sched.js?v=20261207a"></script>
+  <script src="js/config.js?v=20261208a"></script>
+  <script src="js/api.js?v=20261208a"></script>
+  <script src="js/layout.js?v=20261208a"></script>
+  <script src="js/sched.js?v=20261208a"></script>
   <script>
     const AUTH_KEY = "yc_auth";
     let AUTH = null, EVENTS = [];
@@ -519,7 +540,7 @@
       if (hasPerm(AUTH, "行事曆")) loadSchedule();
       if (AUTH.role === "admin") loadUsers();
     }
-    const FUNC_PERM = { ann: "公告", schedule: "行事曆", program: "秩序冊", reg: "報名管理", unreg: "催繳通知", rec: "紀錄表", qual: "晉級名單", award: "獎狀", total: "總錦標", intro: "介紹詞", staff: "教職員報名" };
+    const FUNC_PERM = { ann: "公告", schedule: "行事曆", program: "秩序冊", reg: "報名管理", unreg: "催繳通知", rec: "紀錄表", fin3: "紀錄表", qual: "晉級名單", award: "獎狀", total: "總錦標", intro: "介紹詞", staff: "教職員報名" };
 
     // 新增/刪除類動作若結果在 Google 轉址那段遺失（ApiLostResponse），後端可能其實做完了：
     // 不自動重送（會重複新增），改成重新載入清單讓使用者看實際狀態。
@@ -540,6 +561,7 @@
       const pg = document.getElementById("rec_page"); if (pg && name !== "rec") pg.remove();   // 紀錄表的紙張方向只影響紀錄表
       if (name === "intro" && !IN_LOADED) inLoad();
       if (name === "staff" && !ST_LOADED) stLoad();
+      if (name === "fin3" && !F3.loaded) f3Load();
     }
     el("funcSelect").addEventListener("change", function(){ showFunc(this.value); });
 
@@ -915,6 +937,135 @@
       catch (e) { el("st_msg").select(); document.execCommand("copy"); toast("已複製（若沒有成功，請手動全選複製）", "ok"); }
     });
 
+    /* ---- 接力決賽：成績紀錄三聯單、400 公尺接力決賽選手名單 ---- */
+    // 資料：draw 的 finals（晉級班級＋layout）與抽籤列、reglist 的接力報名選手。finals 的 key：低年級「1年級」，400 接力「R400-5M」。
+    const F3 = { loaded: false, finals: {}, rows: [], regs: [] };
+    const F3_SLIPS = ["第一聯　紀錄組（存查）", "第二聯　典禮組（司儀報告）", "第三聯　獎品組（頒獎）"];
+    async function f3Load() {
+      el("f3_evs").innerHTML = '<p class="muted">載入中…</p>';
+      try {
+        const [d, r5, r6] = await Promise.all([apiGet("draw"), apiGet("reglist", { grade: "5年級" }), apiGet("reglist", { grade: "6年級" })]);
+        F3.finals = d.finals || {}; F3.rows = d.rows || []; F3.regs = (r5.regs || []).concat(r6.regs || []); F3.loaded = true;
+        f3RenderPick();
+      } catch (e) { el("f3_evs").innerHTML = '<div class="error">讀取失敗：' + esc(e.message) + '</div>'; }
+    }
+    const f3Keys = () => Object.keys(F3.finals).filter(k => (F3.finals[k].classes || []).length);
+    const f3Label = k => F3.finals[k].label || (k + " 大隊接力");
+    const f3IsR400 = k => /^R400/.test(F3.finals[k].code || "");
+    // 一個項目的出賽表：[{g,l,cls}]，依組別、道次排序；還沒抽籤的班放最後（g/l 空白）
+    function f3Plan(k) {
+      const f = F3.finals[k], L = (f.layout && f.layout[0]) ? f.layout : [f.classes.length], at = {};
+      F3.rows.filter(r => r["年級"] === f.pool).forEach(r => { at[normalizeClassName(r["班級"])] = { g: Number(r["組"]) || 1, l: Number(r["道次"]) }; });
+      const list = f.classes.map(c => ({ cls: c, g: at[c] ? at[c].g : 0, l: at[c] ? at[c].l : 0 }));
+      list.sort((a, b) => (a.g ? a.g * 10 + a.l : 999) - (b.g ? b.g * 10 + b.l : 999));
+      return { f, L, multi: L.length > 1, list, todo: list.filter(x => !x.g).map(x => x.cls) };
+    }
+    function f3Members(code, cls) {
+      return F3.regs.filter(r => r["項目代碼"] === code && normalizeClassName(r["班級"]) === cls)
+        .sort((a, b) => (Number(a["座號"]) || 0) - (Number(b["座號"]) || 0)).map(r => String(r["姓名"] || "").trim()).filter(Boolean);
+    }
+    function f3RenderPick() {
+      const ks = f3Keys();
+      if (!ks.length) { el("f3_evs").innerHTML = '<div class="notice">目前沒有接力決賽（預賽晉級名單還沒產生）。</div>'; el("f3_preview").innerHTML = ""; return; }
+      el("f3_evs").innerHTML = '<label>要產生的項目</label><div style="display:flex;flex-wrap:wrap;gap:6px 16px">' + ks.map(k => {
+        const P = f3Plan(k);
+        return `<label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:400"><input type="checkbox" class="f3_ev" value="${esc(k)}" checked style="width:auto">${esc(f3Label(k))}<span class="muted" style="font-size:12px">（${P.list.length} 班${P.todo.length ? "，<b style='color:#c92a2a'>" + P.todo.length + " 班未抽籤</b>" : "，已抽完"}）</span></label>`;
+      }).join("") + '</div>';
+      document.querySelectorAll(".f3_ev").forEach(x => x.addEventListener("change", f3Preview));
+      f3Preview();
+    }
+    const f3Sel = () => Array.from(document.querySelectorAll(".f3_ev:checked")).map(x => x.value);
+    function f3Preview() {
+      el("f3_preview").innerHTML = f3Sel().map(k => {
+        const P = f3Plan(k), r4 = f3IsR400(k);
+        return `<div style="margin-bottom:12px"><b>${esc(f3Label(k))} 決賽</b>${P.multi ? '<span class="muted">（分組計時決賽）</span>' : ""}
+          ${P.todo.length ? `<div class="notice" style="margin:4px 0">尚未抽籤：${P.todo.map(esc).join("、")}（印出來道次會空白）</div>` : ""}
+          <table class="table" style="margin-top:4px"><thead><tr>${P.multi ? "<th>組別</th>" : ""}<th>道次</th><th>班級</th>${r4 ? "<th>報名選手</th>" : ""}</tr></thead><tbody>
+          ${P.list.map(x => { const m = r4 ? f3Members(P.f.code, x.cls) : []; return `<tr>${P.multi ? `<td>${x.g ? "第" + x.g + "組" : "—"}</td>` : ""}<td>${x.l || "—"}</td><td>${esc(x.cls)}</td>${r4 ? `<td style="text-align:left">${m.length ? esc(m.join("、")) : '<span class="muted">（沒有報名資料）</span>'}</td>` : ""}</tr>`; }).join("")}
+          </tbody></table></div>`;
+      }).join("") || '<p class="muted">請勾選項目。</p>';
+    }
+    function f3Win(title, css, body) {
+      const w = window.open("", "_blank");
+      if (!w) { toast("瀏覽器擋住了彈出視窗，請允許後再按一次", "err"); return; }
+      w.document.write(`<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+        body{font-family:"標楷體","DFKai-SB","Microsoft JhengHei",serif;color:#000;margin:0}
+        .noprint{padding:10px} .noprint button{font-size:16px;padding:6px 16px}
+        @media print{.noprint{display:none}} ${css}</style></head><body>
+        <div class="noprint"><button onclick="print()">🖨 列印</button>　列印時請在列印設定取消「頁首和頁尾」。</div>${body}</body></html>`);
+      w.document.close();
+      setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400);
+    }
+    const f3Title = () => esc((CONFIG.year ? CONFIG.year + " 學年度" : "") + "校慶運動會");
+    function f3Slip() {
+      const ks = f3Sel(); if (!ks.length) return toast("請勾選項目", "err");
+      const pages = ks.map(k => {
+        const P = f3Plan(k), rows = P.list.length, rh = rows > 6 ? 7.2 : 9.5;
+        const tbl = `<table><thead><tr>${P.multi ? "<th style='width:12%'>組別</th>" : ""}<th style="width:11%">道次</th><th style="width:20%">班級</th><th>成績（秒）</th><th style="width:12%">名次</th><th style="width:18%">備註</th></tr></thead><tbody>
+          ${P.list.map(x => `<tr style="height:${rh}mm">${P.multi ? `<td>${x.g ? "第" + cnNumF3(x.g) + "組" : ""}</td>` : ""}<td>${x.l || ""}</td><td><b>${esc(x.cls)}</b></td><td></td><td></td><td></td></tr>`).join("")}</tbody></table>`;
+        const slip = i => `<div class="slip"><div class="tag">${F3_SLIPS[i].split("　").map(esc).join("<br>")}</div><div class="main">
+          <div class="h">${f3Title()}　${esc(f3Label(k))}　決賽成績紀錄單</div>
+          <div class="meta"><span>項目代碼：${esc(P.f.code)}</span><span>日期：＿＿月＿＿日</span><span>時間：＿＿：＿＿</span>${P.multi ? "<span>分組計時決賽，依成績排總名次</span>" : ""}${P.todo.length ? "<span>未抽籤班級道次請手寫</span>" : ""}</div>
+          ${tbl}
+          <div class="res">名次：第一名＿＿＿＿＿＿　第二名＿＿＿＿＿＿　第三名＿＿＿＿＿＿${rows > 3 ? "　第四名＿＿＿＿＿＿" : ""}</div>
+          <div class="sign"><span>記錄員：＿＿＿＿＿＿</span><span>裁判長：＿＿＿＿＿＿</span><span>送出時間：＿＿：＿＿</span></div></div></div>`;
+        return `<div class="page">${[0, 1, 2].map(i => slip(i)).join('<div class="cut">✂ - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - 沿虛線剪開 - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -</div>')}</div>`;
+      }).join("");
+      f3Win("接力決賽成績紀錄三聯單", `@page{size:A4 portrait;margin:7mm 9mm}
+        .page{page-break-after:always;height:282mm;display:flex;flex-direction:column}
+        .page:last-child{page-break-after:auto}
+        .slip{flex:1;display:flex;gap:3mm;padding:2mm 0;overflow:hidden}
+        .tag{width:9mm;writing-mode:vertical-rl;border:1.5px solid #000;text-align:center;font-weight:700;font-size:11pt;letter-spacing:1px;display:flex;align-items:center;justify-content:center;line-height:1.3}
+        .main{flex:1;display:flex;flex-direction:column}
+        .h{font-size:14.5pt;font-weight:700;text-align:center;margin-bottom:1mm}
+        .meta{display:flex;flex-wrap:wrap;gap:1mm 6mm;font-size:10.5pt;margin-bottom:1.2mm}
+        table{width:100%;border-collapse:collapse;font-size:12pt} th,td{border:1px solid #000;text-align:center;padding:0 2mm} th{background:#eee;height:6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+        .res{font-size:11pt;margin-top:1.5mm} .sign{display:flex;justify-content:space-between;font-size:11pt;margin-top:1.5mm}
+        .cut{font-size:8pt;color:#666;text-align:center;white-space:nowrap;overflow:hidden;line-height:1}`, pages);
+    }
+    function cnNumF3(n) { return "零一二三四五六七八九十"[n] || String(n); }
+    function f3List() {
+      const ks = f3Sel().filter(f3IsR400); if (!ks.length) return toast("請勾選 400 公尺接力項目", "err");
+      const body = ks.map(k => {
+        const P = f3Plan(k), n = Math.max(...P.L);
+        const groups = P.L.map((_, gi) => P.list.filter(x => x.g === gi + 1));
+        if (P.todo.length) groups.push(P.list.filter(x => !x.g));
+        const blocks = groups.map((g, gi) => {
+          const isTodo = P.todo.length && gi === groups.length - 1;
+          const cells = isTodo ? g : Array.from({ length: n }, (_, i) => g.find(x => x.l === i + 1) || null);
+          const w = (100 - 12) / cells.length;
+          return `<tr class="gr"><th>${isTodo ? "未抽籤" : P.multi ? "第" + cnNumF3(gi + 1) + "組" : "道次"}</th>${cells.map((x, i) => `<th style="width:${w}%">${isTodo ? "道次＿＿" : (i + 1) + " 道"}</th>`).join("")}</tr>
+            <tr><th>班級</th>${cells.map(x => `<td class="c">${x ? esc(x.cls) : "—"}</td>`).join("")}</tr>
+            <tr class="nm"><th>選手</th>${cells.map(x => { if (!x) return "<td></td>"; const m = f3Members(P.f.code, x.cls); return `<td>${m.length ? m.map(esc).join("<br>") : '<span class="no">（未登錄名單，<br>請手寫）</span>'}</td>`; }).join("")}</tr>
+            <tr class="sc"><th>成績</th>${cells.map(() => "<td></td>").join("")}</tr>
+            <tr class="sc"><th>名次</th>${cells.map(() => "<td></td>").join("")}</tr>`;
+        }).join("");
+        return `<div class="ev"><h2>${f3Title()}　${esc(f3Label(k))}　決賽選手名單</h2>
+          <div class="meta">項目代碼：${esc(P.f.code)}　${P.multi ? "分組計時決賽，依成績排總名次。" : ""}選手依座號排列，請各班確認棒次與候補。</div>
+          <table>${blocks}</table></div>`;
+      }).join("");
+      f3Win("400公尺接力決賽選手名單", `@page{size:A4 portrait;margin:10mm}
+        .ev{break-inside:avoid;page-break-inside:avoid;margin-bottom:8mm} .ev:nth-child(even){page-break-after:always}
+        h2{font-size:15pt;text-align:center;margin:0 0 1mm} .meta{font-size:10.5pt;text-align:center;margin-bottom:2mm}
+        table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12pt} th,td{border:1px solid #000;text-align:center;padding:1mm}
+        th{width:12%;background:#eee;-webkit-print-color-adjust:exact;print-color-adjust:exact} tr.gr th{background:#ffe9b8}
+        td.c{font-weight:700;font-size:13pt} tr.nm td{font-size:11pt;line-height:1.35;vertical-align:top;height:24mm} tr.sc td{height:8mm}
+        .no{color:#888;font-size:10pt}`, body);
+    }
+    function f3Excel() {
+      const ks = f3Sel().filter(f3IsR400); if (!ks.length) return toast("請勾選 400 公尺接力項目", "err");
+      const aoa = [["項目", "項目代碼", "組別", "道次", "班級", "選手（依座號）", "人數", "成績（秒）", "名次"]];
+      ks.forEach(k => { const P = f3Plan(k); P.list.forEach(x => { const m = f3Members(P.f.code, x.cls); aoa.push([f3Label(k), P.f.code, x.g ? "第" + x.g + "組" : "未抽籤", x.l || "", x.cls, m.join("、"), m.length, "", ""]); }); });
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws["!cols"] = [{ wch: 22 }, { wch: 10 }, { wch: 8 }, { wch: 6 }, { wch: 10 }, { wch: 46 }, { wch: 6 }, { wch: 10 }, { wch: 6 }];
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "400接力決賽名單");
+      XLSX.writeFile(wb, "400公尺接力決賽選手名單.xlsx");
+    }
+    el("f3_load").addEventListener("click", f3Load);
+    el("f3_slip").addEventListener("click", f3Slip);
+    el("f3_list").addEventListener("click", f3List);
+    el("f3_xlsx").addEventListener("click", f3Excel);
+
     /* ---- 帳號管理 ---- */
     let USER_LIST = [], EDIT_USER_EMAIL = "";
     // 和後端 PERMS 一致；預設＝老師原本的範圍
@@ -922,7 +1073,7 @@
     const DEFAULT_PERMS = ["報名", "成績"];
     // 勾選框旁的說明（對應管理頁「選擇功能」或其他頁面）
     const PERM_TIP = { 報名: "線上報名、道次抽籤", 成績: "成績輸入頁", 公告: "發布公告", 行事曆: "賽事行事曆管理", 秩序冊: "秩序冊產生、抽籤重抽",
-      報名管理: "報名管理", 催繳通知: "未報名班級", 紀錄表: "成績紀錄表", 晉級名單: "決賽晉級名單",
+      報名管理: "報名管理", 催繳通知: "未報名班級", 紀錄表: "成績紀錄表、接力決賽三聯單／選手名單", 晉級名單: "決賽晉級名單",
       獎狀: "獎狀名單與套印", 總錦標: "團體總錦標積分表", 介紹詞: "進場介紹詞彙整匯出", 教職員報名: "趣味競賽報名彙整（教職員工、社區里民）" };
     el("u_perms").innerHTML = ALL_PERMS.map(p => `<label style="display:flex;align-items:center;gap:6px;margin:0" title="${esc(PERM_TIP[p] || "")}"><input type="checkbox" class="u_perm" value="${p}" style="width:auto">${p}<span class="muted" style="font-weight:400;font-size:12px">${PERM_TIP[p] && PERM_TIP[p] !== p ? "（" + esc(PERM_TIP[p]) + "）" : ""}</span></label>`).join("");
     function setPermBoxes(list) { document.querySelectorAll(".u_perm").forEach(c => c.checked = list.indexOf(c.value) >= 0); }

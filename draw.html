@@ -6,7 +6,7 @@
   <title>道次分配 · 右昌國小運動會</title>
   <link rel="icon" href="assets/banner-small.jpg">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261207a">
+  <link rel="stylesheet" href="css/style.css?v=20261208a">
   <style>
     .gbtns { display: flex; flex-wrap: wrap; gap: 6px; }
     .gbtns button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 700; cursor: pointer; }
@@ -37,8 +37,8 @@
 <body data-page="draw">
   <main>
     <section class="card no-print" id="finCard" style="display:none">
-      <h2>🏆 低年級大隊接力決賽 道次抽籤</h2>
-      <p class="muted">預賽前 4 名的班級進入決賽，由老師登入後抽決賽道次（1～4 道），系統隨機決定、不會重複。每班只能抽一次，抽完不能重抽，抽之前請確認班級。<b>決賽只分道次、不分顏色</b>，各班穿原本的背心即可。</p>
+      <h2>🏆 決賽道次抽籤</h2>
+      <p class="muted">預賽晉級的班級抽決賽道次：低年級大隊接力取前 4 班（1 組 1～4 道）；高年級 400 公尺接力取前 8 班（分 2 組、每組 1～4 道，<b>兩組計時決賽，依成績排總名次</b>）。由老師登入後抽，系統隨機決定、不會重複；每班只能抽一次，抽完不能重抽，抽之前請確認班級。<b>決賽只分組別與道次、不分顏色。</b></p>
       <div id="finBoard"></div>
       <div id="finBody" style="margin-top:12px"></div>
     </section>
@@ -74,9 +74,9 @@
     </section>
   </main>
 
-  <script src="js/config.js?v=20261207a"></script>
-  <script src="js/api.js?v=20261207a"></script>
-  <script src="js/layout.js?v=20261207a"></script>
+  <script src="js/config.js?v=20261208a"></script>
+  <script src="js/api.js?v=20261208a"></script>
+  <script src="js/layout.js?v=20261208a"></script>
   <script>
     const AUTH_KEY = "yc_auth", COLORS = ["藍", "綠", "黃", "紅", "橘", "白"];
     const DOT = ["#2f6fd6", "#2e9d4d", "#f2c230", "#d9363e", "#f08a24", "#ffffff"];
@@ -142,33 +142,40 @@
       renderFinals();
     }
 
-    /* ---- 決賽道次抽籤（低年級大隊接力 4 強；後端 getDraw 的 finals）---- */
+    /* ---- 決賽道次抽籤（低年級大隊接力 4 強、高年級 400 公尺接力 8 強；後端 getDraw 的 finals）---- */
+    // finals 的 key：舊版低年級是「1年級」，400 接力是項目代碼「R400-5M」；pool＝抽籤分頁的年級欄（key＋「決賽」）
     const FIN = () => INFO.finals || {};
     const finRows = pool => ROWS.filter(r => r["年級"] === pool);
-    const finLanes = f => Math.min((f.classes || []).length, (LD.lanes || [1, 2, 3, 4]).length);
-    const finTodo = g => { const f = FIN()[g], got = {}; finRows(f.pool).forEach(r => { got[normalizeClassName(r["班級"])] = true; }); return f.classes.filter(c => !got[c]); };
+    const finLayout = f => (f.layout && f.layout.length && f.layout[0]) ? f.layout : [Math.min((f.classes || []).length, (LD.lanes || [1, 2, 3, 4]).length)];
+    const finLabel = (k, f) => f.label || (k + " 大隊接力");
+    const finGrade = (k, f) => f.grade || k;
+    const finTodo = k => { const f = FIN()[k], got = {}; finRows(f.pool).forEach(r => { got[normalizeClassName(r["班級"])] = true; }); return f.classes.filter(c => !got[c]); };
+    const finWhere = (f, g, l) => (finLayout(f).length > 1 ? "第" + cnNum(g) + "組 " : "") + "第 " + l + " 道";
     function renderFinals() {
-      const gs = Object.keys(FIN()).filter(g => (FIN()[g].classes || []).length);
-      el("finCard").style.display = gs.length ? "" : "none";
-      if (!gs.length) return;
-      el("finBoard").innerHTML = gs.map(function (g) {
-        const f = FIN()[g], n = finLanes(f), byLane = {};
-        finRows(f.pool).forEach(r => { byLane[Number(r["道次"])] = normalizeClassName(r["班級"]); });
-        const todo = finTodo(g);
-        return `<div class="lane-block"><h3>${esc(g)} 大隊接力決賽 <small>晉級：${f.classes.map(esc).join("、")}　${todo.length ? `已抽 ${f.classes.length - todo.length} / ${f.classes.length} 班` : "✅ 全部抽完"}</small></h3>
-          <table class="draw-grid"><thead><tr>${Array.from({ length: n }, (_, i) => `<th>${i + 1} 道</th>`).join("")}</tr></thead>
-          <tbody><tr>${Array.from({ length: n }, (_, i) => byLane[i + 1] ? `<td class="has${byLane[i + 1] === ME ? " me" : ""}">${esc(byLane[i + 1])}</td>` : '<td class="empty">—</td>').join("")}</tr></tbody></table>
+      const ks = Object.keys(FIN()).filter(k => (FIN()[k].classes || []).length);
+      el("finCard").style.display = ks.length ? "" : "none";
+      if (!ks.length) return;
+      el("finBoard").innerHTML = ks.map(function (k) {
+        const f = FIN()[k], L = finLayout(f), n = Math.max(...L), at = {};
+        finRows(f.pool).forEach(r => { at[(Number(r["組"]) || 1) + "-" + Number(r["道次"])] = normalizeClassName(r["班級"]); });
+        const todo = finTodo(k), multi = L.length > 1;
+        return `<div class="lane-block"><h3>${esc(finLabel(k, f))} 決賽 <small>晉級：${f.classes.map(esc).join("、")}　${todo.length ? `已抽 ${f.classes.length - todo.length} / ${f.classes.length} 班` : "✅ 全部抽完"}</small></h3>
+          <table class="draw-grid"><thead><tr>${multi ? "<th>組別＼道次</th>" : ""}${Array.from({ length: n }, (_, i) => `<th>${i + 1} 道</th>`).join("")}</tr></thead>
+          <tbody>${L.map((k2, gi) => `<tr>${multi ? `<th>第${cnNum(gi + 1)}組</th>` : ""}${Array.from({ length: n }, (_, i) => {
+            const c = at[(gi + 1) + "-" + (i + 1)];
+            return c ? `<td class="has${c === ME ? " me" : ""}">${esc(c)}</td>` : i + 1 > k2 ? '<td class="off">不使用</td>' : '<td class="empty">—</td>';
+          }).join("")}</tr>`).join("")}</tbody></table>
           ${todo.length ? `<div class="todo-chips" style="margin-top:6px">${todo.map(c => `<span>${esc(c)} 未抽</span>`).join("")}</div>` : ""}</div>`;
       }).join("");
-      renderFinBody(gs);
+      renderFinBody(ks);
     }
-    function renderFinBody(gs) {
+    function renderFinBody(ks) {
       const body = el("finBody");
-      const todoAll = [].concat(...gs.map(g => finTodo(g).map(c => ({ g, c }))));
+      const todoAll = [].concat(...ks.map(k => finTodo(k).map(c => ({ k, c }))));
       if (!AUTH || !AUTH.token) {
         if (el("fl_email")) return;   // 定時重畫時不要蓋掉打到一半的登入表單
         if (!todoAll.length) { body.innerHTML = ""; return; }
-        body.innerHTML = `<p class="muted" style="margin:0 0 8px">晉級班級的老師請登入後抽籤（班級帳號＝yocps＋年級＋班號兩碼，例如 1年7班＝yocps107、2年5班＝yocps205，密碼同帳號）。</p>
+        body.innerHTML = `<p class="muted" style="margin:0 0 8px">晉級班級的老師請登入後抽籤：1、2 年級用班級帳號（yocps＋年級＋班號兩碼，例如 1年7班＝yocps107，密碼同帳號）；5、6 年級用年級帳號（yocps05／yocps06）登入後選自己的班級。</p>
           <div class="row" style="align-items:end">
             <div style="min-width:160px"><label>帳號</label><input id="fl_email" autocomplete="username"></div>
             <div style="min-width:160px"><label>密碼</label><input id="fl_pw" type="password" autocomplete="current-password"></div>
@@ -187,51 +194,57 @@
       const who = `<p class="muted" style="margin:0 0 8px;font-size:13px">目前登入：<b>${esc(AUTH.name || AUTH.email || "")}</b>　<a href="#" id="fl_out">登出／換帳號</a></p>`;
       const isAdmin = hasPerm(AUTH, "秩序冊");
       const adminHtml = isAdmin ? (function () {
-        const drawn = [].concat(...gs.map(g => finRows(FIN()[g].pool).map(r => ({ g, c: normalizeClassName(r["班級"]) }))));
-        return `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">管理：清除決賽抽籤（需要「秩序冊」權限）</summary>
+        const drawn = [].concat(...ks.map(k => finRows(FIN()[k].pool).map(r => ({ k, c: normalizeClassName(r["班級"]) }))));
+        const todoKs = ks.filter(k => finTodo(k).length);
+        return `<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">管理：一次抽完／清除決賽抽籤（需要「秩序冊」權限）</summary>
+          ${todoKs.length ? `<div class="row" style="align-items:end;margin-top:8px">${todoKs.map(k => `<div><button class="btn fa_all" data-k="${esc(k)}" type="button">🎲 ${esc(finLabel(k, FIN()[k]))}：剩下 ${finTodo(k).length} 班一次抽完</button></div>`).join("")}</div>` : ""}
           <div class="row" style="align-items:end;margin-top:8px">
-            <div style="min-width:180px"><label>清除某一班</label><select id="fr_cls"><option value="">請選擇</option>${drawn.map(x => `<option value="${esc(x.g)}|${esc(x.c)}">${esc(x.c)}</option>`).join("")}</select></div>
+            <div style="min-width:220px"><label>清除某一班</label><select id="fr_cls"><option value="">請選擇</option>${drawn.map(x => `<option value="${esc(x.k)}|${esc(x.c)}">${esc(finLabel(x.k, FIN()[x.k]))}｜${esc(x.c)}</option>`).join("")}</select></div>
             <div><button class="btn ghost" id="fr_one" type="button">清除這一班</button></div>
-            ${gs.map(g => `<div><button class="btn red fr_all" data-g="${esc(g)}" type="button">清除 ${esc(g)} 全部</button></div>`).join("")}
+            ${ks.filter(k => finRows(FIN()[k].pool).length).map(k => `<div><button class="btn red fr_all" data-k="${esc(k)}" type="button">清除 ${esc(finLabel(k, FIN()[k]))} 全部</button></div>`).join("")}
           </div></details>`;
       })() : "";
       const lim = AUTH.grade || "";
-      const mineAll = todoAll.filter(x => !lim || x.g === lim);
+      const mineAll = todoAll.filter(x => !lim || finGrade(x.k, FIN()[x.k]) === lim);
       if (!hasPerm(AUTH, "報名")) body.innerHTML = who + '<div class="notice">這個帳號沒有抽籤權限。</div>' + adminHtml;
       else if (!todoAll.length) body.innerHTML = who + adminHtml;
       else if (!mineAll.length) body.innerHTML = who + `<div class="notice">${esc(lim)}的晉級班級都抽完了。</div>` + adminHtml;
       else {
         const keep = el("finPick") ? el("finPick").value : "", keepRes = el("finResult") ? el("finResult").innerHTML : "";
+        const kOpts = ks.filter(k => mineAll.some(x => x.k === k));
         body.innerHTML = who + `<div class="row" style="align-items:end">
-            <div style="min-width:200px"><label>請選擇你的班級</label><select id="finPick"><option value="">請選擇</option>${mineAll.map(x => `<option value="${esc(x.g)}|${esc(x.c)}">${esc(x.c)}</option>`).join("")}</select></div>
+            <div style="min-width:280px"><label>請選擇項目與你的班級</label><select id="finPick"><option value="">請選擇</option>${kOpts.map(k => `<optgroup label="${esc(finLabel(k, FIN()[k]))}">${mineAll.filter(x => x.k === k).map(x => `<option value="${esc(x.k)}|${esc(x.c)}">${esc(finLabel(k, FIN()[k]))}｜${esc(x.c)}</option>`).join("")}</optgroup>`).join("")}</select></div>
             <div><button class="btn" id="finGo" type="button">🎲 抽決賽道次</button></div></div><div id="finResult"></div>` + adminHtml;
-        const opts = mineAll.map(x => x.g + "|" + x.c);
+        const opts = mineAll.map(x => x.k + "|" + x.c);
         if (keep && opts.indexOf(keep) >= 0) el("finPick").value = keep;
-        else {   // 班級帳號 yocps1NN → 自動選好自己的班
-          const m = String(AUTH.email || "").match(/^yocps(\d)(\d\d)$/i), v = m ? m[1] + "年級|" + m[1] + "年" + Number(m[2]) + "班" : "";
-          if (v && opts.indexOf(v) >= 0) el("finPick").value = v;
+        else {   // 班級帳號 yocps1NN → 只有一個選項時自動選好
+          const m = String(AUTH.email || "").match(/^yocps(\d)(\d\d)$/i), mc = m ? m[1] + "年" + Number(m[2]) + "班" : "";
+          const hit = mc ? opts.filter(v => v.split("|")[1] === mc) : [];
+          if (hit.length === 1) el("finPick").value = hit[0];
         }
         el("finResult").innerHTML = keepRes;
         el("finGo").addEventListener("click", doFinalDraw);
       }
       el("fl_out").addEventListener("click", function (e) { e.preventDefault(); localStorage.removeItem(AUTH_KEY); AUTH = null; SHOW_LOGIN = false; el("finBody").innerHTML = ""; el("drawBody").innerHTML = ""; render(); });
       if (isAdmin) {
-        el("fr_one").addEventListener("click", () => { const v = el("fr_cls").value; if (!v) return toast("請先選擇要清除的班級", "err"); const [g, c] = v.split("|"); doFinalReset(g, c); });
-        document.querySelectorAll(".fr_all").forEach(b => b.addEventListener("click", () => doFinalReset(b.dataset.g, "")));
+        el("fr_one").addEventListener("click", () => { const v = el("fr_cls").value; if (!v) return toast("請先選擇要清除的班級", "err"); const [k, c] = v.split("|"); doFinalReset(k, c); });
+        document.querySelectorAll(".fr_all").forEach(b => b.addEventListener("click", () => doFinalReset(b.dataset.k, "")));
+        document.querySelectorAll(".fa_all").forEach(b => b.addEventListener("click", () => doFinalAll(b.dataset.k, b)));
       }
     }
     async function doFinalDraw() {
       if (BUSY) return;
-      const v = el("finPick").value; if (!v) return toast("請先選擇班級", "err");
-      const [g, cls] = v.split("|"), n = finLanes(FIN()[g]);
-      if (!confirm("確定要幫「" + cls + "」抽大隊接力決賽道次嗎？每班只能抽一次，抽完不能重抽。")) return;
+      const v = el("finPick").value; if (!v) return toast("請先選擇項目與班級", "err");
+      const [k, cls] = v.split("|"), f = FIN()[k], L = finLayout(f), slots = [];
+      L.forEach((n, gi) => { for (let l = 1; l <= n; l++) slots.push([gi + 1, l]); });
+      if (!confirm("確定要幫「" + cls + "」抽「" + finLabel(k, f) + "」決賽道次嗎？每班只能抽一次，抽完不能重抽。")) return;
       BUSY = true; const btn = el("finGo"); setBusy(btn, true, "抽籤中…");
       const box = el("finResult"); let tick = 0;
-      const anim = setInterval(() => { box.innerHTML = `<div class="draw-big"><div class="n">第 ${1 + (tick % n)} 道</div><div class="t">${esc(cls)} 抽籤中…</div></div>`; tick++; }, 90);
+      const anim = setInterval(() => { const s = slots[tick % slots.length]; box.innerHTML = `<div class="draw-big"><div class="n">${finWhere(f, s[0], s[1])}</div><div class="t">${esc(cls)} 抽籤中…</div></div>`; tick++; }, 90);
       try {
-        const [res] = await Promise.all([apiPost("drawLane", { token: AUTH.token, grade: g + "決賽", final: 1, cls }), new Promise(r => setTimeout(r, 1500))]);
+        const [res] = await Promise.all([apiPost("drawLane", { token: AUTH.token, grade: k + "決賽", final: 1, cls }), new Promise(r => setTimeout(r, 1500))]);
         clearInterval(anim);
-        box.innerHTML = `<div class="draw-big"><div class="t">${esc(res.班級)}${res.already ? "（之前已經抽過）" : " 決賽抽到了"}</div><div class="n">第 ${res.道次} 道</div></div>`;
+        box.innerHTML = `<div class="draw-big"><div class="t">${esc(res.班級)} ${esc(finLabel(k, f))}${res.already ? "（之前已經抽過）" : " 決賽抽到了"}</div><div class="n">${finWhere(f, res.組 || 1, res.道次)}</div></div>`;
         toast(res.msg, "ok");
         await load();
       } catch (e) {
@@ -241,9 +254,18 @@
         else await load();   // 回應可能遺失：重新讀一次看是不是已經抽到了
       } finally { BUSY = false; setBusy(el("finGo") || btn, false); }
     }
-    async function doFinalReset(g, cls) {
-      if (!confirm("確定要清除" + (cls ? "「" + cls + "」" : g + " 全部") + "的決賽抽籤結果嗎？")) return;
-      try { const res = await apiPost("resetDraw", { token: AUTH.token, grade: g + "決賽", cls }); toast(res.msg, "ok"); await load(); }
+    async function doFinalAll(k, btn) {
+      const f = FIN()[k];
+      if (!confirm("確定要幫「" + finLabel(k, f) + "」還沒抽的 " + finTodo(k).length + " 班一次隨機抽完道次嗎？")) return;
+      setBusy(btn, true, "抽籤中…");
+      try { const res = await apiPost("drawFinalAll", { token: AUTH.token, grade: k + "決賽" }); toast(res.msg, "ok"); }
+      catch (e) { toast(e.message, "err"); }
+      finally { await load(); }
+    }
+    async function doFinalReset(k, cls) {
+      const f = FIN()[k];
+      if (!confirm("確定要清除「" + finLabel(k, f) + "」" + (cls ? cls : "全部") + "的決賽抽籤結果嗎？")) return;
+      try { const res = await apiPost("resetDraw", { token: AUTH.token, grade: k + "決賽", cls }); toast(res.msg, "ok"); await load(); }
       catch (e) { toast(e.message, "err"); }
     }
     function cnNum(n) { return "零一二三四五六七八九十"[n] || String(n); }
