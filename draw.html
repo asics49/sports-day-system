@@ -176,7 +176,7 @@
       if (!AUTH || !AUTH.token) {
         if (el("fl_email")) return;   // 定時重畫時不要蓋掉打到一半的登入表單
         if (!todoAll.length) { body.innerHTML = ""; return; }
-        body.innerHTML = `<p class="muted" style="margin:0 0 8px">晉級班級的老師請登入後抽籤：1、2 年級用班級帳號（yocps＋年級＋班號兩碼，例如 1年7班＝yocps107，密碼同帳號）；5、6 年級用年級帳號（yocps05／yocps06）登入後選自己的班級。</p>
+        body.innerHTML = `<p class="muted" style="margin:0 0 8px">晉級班級的老師請登入後抽籤：1、2 年級用班級帳號（yocps＋年級＋班號兩碼，例如 1年7班＝yocps107，密碼同帳號）；5、6 年級也一樣（例如 5年3班＝yocps503、6年12班＝yocps612）。</p>
           <div class="row" style="align-items:end">
             <div style="min-width:160px"><label>帳號</label><input id="fl_email" autocomplete="username"></div>
             <div style="min-width:160px"><label>密碼</label><input id="fl_pw" type="password" autocomplete="current-password"></div>
@@ -206,10 +206,11 @@
           </div></details>`;
       })() : "";
       const lim = AUTH.grade || "";
-      const mineAll = todoAll.filter(x => !lim || finGrade(x.k, FIN()[x.k]) === lim);
+      const myM = String(AUTH.email || "").trim().match(/^yocps(\d)(\d\d)$/i), myC = myM ? myM[1] + "年" + Number(myM[2]) + "班" : "";   // 班級帳號只看自己的班
+      const mineAll = todoAll.filter(x => (!lim || finGrade(x.k, FIN()[x.k]) === lim) && (!myC || x.c === myC));
       if (!hasPerm(AUTH, "報名")) body.innerHTML = who + '<div class="notice">這個帳號沒有抽籤權限。</div>' + adminHtml;
       else if (!todoAll.length) body.innerHTML = who + adminHtml;
-      else if (!mineAll.length) body.innerHTML = who + `<div class="notice">${esc(lim)}的晉級班級都抽完了。</div>` + adminHtml;
+      else if (!mineAll.length) body.innerHTML = who + `<div class="notice">${myC ? esc(myC) + "沒有待抽的決賽項目（沒有晉級或已抽完）。" : esc(lim) + "的晉級班級都抽完了。"}</div>` + adminHtml;
       else {
         const keep = el("finPick") ? el("finPick").value : "", keepRes = el("finResult") ? el("finResult").innerHTML : "";
         const kOpts = ks.filter(k => mineAll.some(x => x.k === k));

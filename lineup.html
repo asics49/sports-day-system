@@ -105,7 +105,7 @@
       if (!AUTH || !AUTH.token) {
         el("formBox").style.display = "none";
         if (el("l_email")) return;
-        box.innerHTML = `<p class="muted" style="margin:0 0 8px">請用年級帳號登入（5 年級＝yocps05、6 年級＝yocps06，密碼同帳號）。</p>
+        box.innerHTML = `<p class="muted" style="margin:0 0 8px">請用班級帳號登入：yocps＋年級＋班號 2 碼（例：5年3班＝yocps503、6年12班＝yocps612），密碼同帳號。也可以用年級帳號 yocps05／yocps06。</p>
           <div class="row" style="align-items:end">
             <div style="min-width:160px"><label>帳號</label><input id="l_email" autocomplete="username"></div>
             <div style="min-width:160px"><label>密碼</label><input id="l_pw" type="password" autocomplete="current-password"></div>
@@ -125,12 +125,15 @@
       el("l_out").addEventListener("click", e => { e.preventDefault(); localStorage.removeItem(AUTH_KEY); AUTH = null; box.innerHTML = ""; renderLogin(); });
       if (!hasPerm(AUTH, "報名")) { box.innerHTML += '<div class="notice">這個帳號沒有填寫權限。</div>'; el("formBox").style.display = "none"; return; }
       const lim = AUTH.grade || "";
+      const m = String(AUTH.email || "").trim().match(/^yocps([1-6])(\d{2})$/i);
+      const myCls = m ? m[1] + "年" + Number(m[2]) + "班" : "";
       const opts = [];
-      CODES.forEach(code => { const f = FIN[code]; if (lim && f.grade !== lim) return; (f.classes || []).forEach(c => opts.push({ code, c, t: f.label + "｜" + c })); });
-      if (!opts.length) { box.innerHTML += `<div class="notice">${esc(lim || "")}沒有需要填出賽名單的班級。</div>`; el("formBox").style.display = "none"; return; }
+      CODES.forEach(code => { const f = FIN[code]; if (lim && f.grade !== lim) return; (f.classes || []).forEach(c => { if (myCls && c !== myCls) return; opts.push({ code, c, t: f.label + "｜" + c }); }); });
+      if (!opts.length) { box.innerHTML += `<div class="notice">${esc(myCls || lim || "")}沒有晉級 400 公尺接力決賽，不用填出賽名單。</div>`; el("formBox").style.display = "none"; return; }
       const keep = el("pick").value;
       el("pick").innerHTML = '<option value="">請選擇</option>' + opts.map(o => `<option value="${esc(key(o.code, o.c))}">${esc(o.t)}${LU[key(o.code, o.c)] ? "（已繳）" : ""}</option>`).join("");
       if (keep) el("pick").value = keep;
+      else if (myCls && opts.length === 1) el("pick").value = key(opts[0].code, opts[0].c);
       el("formBox").style.display = "";
       const locked = passed() && !isAdmin();
       el("go").disabled = locked;
