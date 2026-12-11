@@ -433,7 +433,7 @@
         <h2>接力決賽三聯單／選手名單（紀錄組）</h2>
         <p class="muted" style="margin-top:0">低年級大隊接力（4 強）與高年級 400 公尺接力（8 強，分 2 組計時決賽）的決賽用表。組別、道次讀「<a href="draw.html" target="_blank">道次分配</a>」頁的決賽抽籤結果，晉級班級讀預賽成績；<b>抽籤完成後再印</b>（還沒抽的班道次空白）。</p>
         <ul class="muted" style="margin:4px 0 8px;padding-left:20px;font-size:14px">
-          <li><b>成績紀錄三聯單</b>：一個項目一張 A4，切成三聯（第一聯 紀錄組存查、第二聯 典禮組司儀報告、第三聯 獎品組頒獎），內容相同，裁判填成績、名次後沿虛線剪開分送。</li>
+          <li><b>成績紀錄三聯單</b>：一個項目一張 A4，切成三聯（第一聯 紀錄組存查、第二聯 典禮獎品組司儀報告與頒獎、第三聯 競賽組），內容相同，裁判填成績、名次後沿虛線剪開分送。</li>
           <li><b>400 公尺接力決賽選手名單</b>：依組別、道次列出各班<b>決賽出賽名單</b>（各班在「<a href="lineup.html" target="_blank">決賽出賽名單</a>」頁填的 4 位選手，依棒次）；還沒繳的班先列報名名單。檢錄、司儀用，也可匯出 Excel。</li>
         </ul>
         <div id="f3_evs"><p class="muted">選這個功能後會自動載入。</p></div>
@@ -940,7 +940,7 @@
     /* ---- 接力決賽：成績紀錄三聯單、400 公尺接力決賽選手名單 ---- */
     // 資料：draw 的 finals（晉級班級＋layout）與抽籤列、reglist 的接力報名選手。finals 的 key：低年級「1年級」，400 接力「R400-5M」。
     const F3 = { loaded: false, finals: {}, rows: [], regs: [], lineups: {} };
-    const F3_SLIPS = ["第一聯　紀錄組（存查）", "第二聯　典禮組（司儀報告）", "第三聯　獎品組（頒獎）"];
+    const F3_SLIPS = ["第一聯　紀錄組（存查）", "第二聯　典禮獎品組（司儀報告、頒獎）", "第三聯　競賽組"];
     async function f3Load() {
       el("f3_evs").innerHTML = '<p class="muted">載入中…</p>';
       try {
